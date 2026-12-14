@@ -93,6 +93,9 @@ def build_google_auth_url(state: str | None = None) -> tuple[str, str]:
 
 def exchange_google_code(code: str, state: str | None = None) -> dict[str, Any]:
     """Exchange authorization code for OAuth tokens and user email."""
+    import os
+
+    os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
     flow = Flow.from_client_config(
         _client_config(),
         scopes=GOOGLE_SCOPES,

@@ -91,13 +91,25 @@ def google_login(
 
 @router.get("/google/callback")
 def google_callback(
-    code: str = Query(...),
+    code: str | None = Query(default=None),
     state: str | None = Query(default=None),
+    error: str | None = Query(default=None),
     db: Session = Depends(get_db),
 ) -> RedirectResponse:
+    frontend_base = settings.FRONTEND_URL.rstrip("/")
+    if error or not code:
+        return RedirectResponse(url=f"{frontend_base}/connections?error={error or 'google_auth_cancelled'}")
+
     session_id = _pop_oauth_session(state)
     user = resolve_session_user(db, session_id)
     token_data = exchange_google_code(code, state=state)
+
+    granted_scopes = set((token_data.get("scopes") or "").split())
+    if not (
+        "https://www.googleapis.com/auth/drive.readonly" in granted_scopes
+        or "https://www.googleapis.com/auth/drive.file" in granted_scopes
+    ):
+        return RedirectResponse(url=f"{frontend_base}/connections?error=google_drive_scope_missing")
 
     existing = db.execute(
         select(CloudConnection).where(
