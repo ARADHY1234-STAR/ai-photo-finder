@@ -21,20 +21,25 @@ import {
   Users,
   X,
   Layers,
+  ChevronDown,
+  ChevronRight,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
 
-const NAV_ITEMS = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+const PRIMARY_NAV_ITEMS = [
+  { href: "/search/selfie", label: "Selfie Finder", icon: Camera },
+  { href: "/search/ai", label: "AI Visual Search", icon: Sparkles },
+  { href: "/search/people", label: "People Search", icon: Search },
+  { href: "/results", label: "Results Gallery", icon: Images },
   { href: "/connections", label: "Cloud Connections", icon: Cloud },
+];
+
+const MORE_NAV_ITEMS = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/albums", label: "Albums & Sources", icon: FolderOpen },
   { href: "/scans", label: "Scan Progress", icon: Activity },
   { href: "/faces", label: "Face Discovery", icon: Users },
   { href: "/persons", label: "People Manager", icon: UserCheck },
-  { href: "/search/selfie", label: "Selfie Finder", icon: Camera },
-  { href: "/search/people", label: "Multi-Person Search", icon: Search },
-  { href: "/search/ai", label: "AI Visual Search", icon: Sparkles },
-  { href: "/results", label: "Results Gallery", icon: Images },
   { href: "/collections", label: "Collections", icon: Layers },
   { href: "/export", label: "Export & Share", icon: Share2 },
   { href: "/settings", label: "Settings", icon: Settings },
@@ -54,6 +59,9 @@ export function AppShell({
   const pathname = usePathname();
   const { theme, toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(() =>
+    MORE_NAV_ITEMS.some((item) => item.href === pathname)
+  );
 
   const navContent = (
     <div className="flex h-full flex-col justify-between p-4">
@@ -69,7 +77,7 @@ export function AppShell({
         </Link>
 
         <nav className="space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {PRIMARY_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href;
             return (
@@ -88,6 +96,40 @@ export function AppShell({
               </Link>
             );
           })}
+
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={() => setMoreOpen((v) => !v)}
+              className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold uppercase tracking-wider text-zinc-500 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800/70"
+            >
+              <span>More Tools</span>
+              {moreOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+            </button>
+            {moreOpen && (
+              <div className="mt-1 space-y-1">
+                {MORE_NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileOpen(false)}
+                      className={`flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                        active
+                          ? "bg-blue-600/10 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400"
+                          : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800/70"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </nav>
       </div>
 

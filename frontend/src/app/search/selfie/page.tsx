@@ -65,6 +65,16 @@ export default function SelfieFinderPage() {
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const driveParam = params.get("drive");
+    const publicParam = params.get("public");
+    if (driveParam) {
+      setDriveUrl(driveParam);
+    }
+    if (publicParam === "1" || publicParam === "true") {
+      setUsePublicApiKey(true);
+    }
+
     api
       .listAlbums()
       .then(setAlbums)
