@@ -1,6 +1,8 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { MotionConfig } from "motion/react";
+import { ToastProvider } from "./ui";
 
 type Theme = "dark" | "light";
 
@@ -18,10 +20,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [theme, setTheme] = useState<Theme>("dark");
 
   useEffect(() => {
-    const saved = window.localStorage.getItem("apf-theme") as Theme | null;
-    const initial = saved || "dark";
-    setTheme(initial);
-    document.documentElement.classList.toggle("dark", initial === "dark");
+    const raf = window.requestAnimationFrame(() => {
+      const saved = window.localStorage.getItem("apf-theme") as Theme | null;
+      const initial = saved || "dark";
+      setTheme(initial);
+      document.documentElement.classList.toggle("dark", initial === "dark");
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, []);
 
   const toggleTheme = () => {
@@ -35,7 +40,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme }}>
-      {children}
+      <MotionConfig reducedMotion="user">
+        <ToastProvider>{children}</ToastProvider>
+      </MotionConfig>
     </ThemeContext.Provider>
   );
 }

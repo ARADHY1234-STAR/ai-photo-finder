@@ -1,20 +1,34 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { Check, CheckSquare, Cloud, Copy, Download, ExternalLink, Layers, Loader2, Square, Trash2 } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Check, CheckCircle2, Copy, ExternalLink } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState, ErrorBanner, LoadingProgressBar, Skeleton } from "@/components/ui";
-import { PhotoItem, api, thumbnailUrl } from "@/lib/api";
+import { Lightbox, type LightboxPhoto } from "@/components/Lightbox";
+import { PhotoTile } from "@/components/PhotoTile";
+import { SelectionBar } from "@/components/SelectionBar";
+import {
+  Button,
+  EmptyState,
+  ErrorBanner,
+  LoadingProgressBar,
+  Skeleton,
+  useToast,
+} from "@/components/ui";
+import { PhotoItem, api } from "@/lib/api";
 
 export default function ResultsGalleryPage() {
+  const { toast } = useToast();
+
   const [photos, setPhotos] = useState<PhotoItem[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [exportingDrive, setExportingDrive] = useState(false);
+  const [downloadingZip, setDownloadingZip] = useState(false);
   const [driveShareUrl, setDriveShareUrl] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
     api
@@ -24,14 +38,14 @@ export default function ResultsGalleryPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  const toggle = (id: string) => {
+  const toggle = useCallback((id: string) => {
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  };
+  }, []);
 
   const handleSaveCollection = async () => {
     if (selected.size === 0) return;
@@ -39,14 +53,19 @@ export default function ResultsGalleryPage() {
     if (!name?.trim()) return;
     try {
       const res = await api.createCollection(name.trim(), "", Array.from(selected));
-      setStatusMsg(`Saved collection "${res.name}" (${res.photo_count} photos).`);
+      const msg = `Saved collection "${res.name}" (${res.photo_count} photos).`;
+      setStatusMsg(msg);
+      toast({ title: "Collection saved", description: msg, variant: "success" });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save collection");
+      const msg = err instanceof Error ? err.message : "Failed to save collection";
+      setError(msg);
+      toast({ title: "Save failed", description: msg, variant: "error" });
     }
   };
 
   const handleZip = async () => {
     if (selected.size === 0) return;
+    setDownloadingZip(true);
     try {
       const blob = await api.downloadZip(Array.from(selected));
       const url = URL.createObjectURL(blob);
@@ -55,8 +74,17 @@ export default function ResultsGalleryPage() {
       a.download = "selected_photos.zip";
       a.click();
       URL.revokeObjectURL(url);
+      toast({
+        title: "ZIP downloaded",
+        description: `Archived ${selected.size} photo(s).`,
+        variant: "success",
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ZIP export failed");
+      const msg = err instanceof Error ? err.message : "ZIP export failed";
+      setError(msg);
+      toast({ title: "ZIP failed", description: msg, variant: "error" });
+    } finally {
+      setDownloadingZip(false);
     }
   };
 
@@ -71,13 +99,20 @@ export default function ResultsGalleryPage() {
     setError(null);
     setDriveShareUrl(null);
     try {
-      const res = await api.exportToGoogleDrive(Array.from(selected), folderName.trim(), true, "writer");
-      setDriveShareUrl(res.share_url);
-      setStatusMsg(
-        `Exported ${res.exported_count} photo(s) to "${res.destination_folder_name}" with open edit access.`
+      const res = await api.exportToGoogleDrive(
+        Array.from(selected),
+        folderName.trim(),
+        true,
+        "writer"
       );
+      setDriveShareUrl(res.share_url);
+      const msg = `Exported ${res.exported_count} photo(s) to "${res.destination_folder_name}" with open edit access.`;
+      setStatusMsg(msg);
+      toast({ title: "Exported to Google Drive", description: msg, variant: "success" });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Google Drive export failed");
+      const msg = err instanceof Error ? err.message : "Google Drive export failed";
+      setError(msg);
+      toast({ title: "Google Drive export failed", description: msg, variant: "error" });
     } finally {
       setExportingDrive(false);
     }
@@ -90,12 +125,40 @@ export default function ResultsGalleryPage() {
     try {
       await Promise.all(Array.from(selected).map((id) => api.deletePhoto(id)));
       setPhotos((prev) => prev.filter((p) => !selected.has(p.id || p.photo_id || "")));
-      setStatusMsg(`Deleted ${selected.size} photo(s).`);
+      const msg = `Deleted ${selected.size} photo(s).`;
+      setStatusMsg(msg);
+      toast({ title: "Photos removed", description: msg, variant: "info" });
       setSelected(new Set());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete selected photos");
+      const msg = err instanceof Error ? err.message : "Failed to delete selected photos";
+      setError(msg);
+      toast({ title: "Delete failed", description: msg, variant: "error" });
     }
   };
+
+  const allPhotoIds = useMemo(
+    () => photos.map((p) => p.id || p.photo_id || "").filter(Boolean),
+    [photos]
+  );
+
+  const lightboxPhotos: LightboxPhoto[] = useMemo(
+    () =>
+      photos
+        .map((p) => {
+          const id = p.id || p.photo_id || "";
+          if (!id) return null;
+          return {
+            id,
+            fileName: p.file_name,
+            confidence: p.quality_score != null ? p.quality_score / 100 : null,
+            confidenceLabel:
+              p.quality_score != null ? `Quality ${Math.round(p.quality_score)}%` : undefined,
+            subtitle: p.camera_model || undefined,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null),
+    [photos]
+  );
 
   return (
     <AppShell
@@ -103,53 +166,28 @@ export default function ResultsGalleryPage() {
       subtitle="Shows all scanned/uploaded photos in your session (for matched-only results, use Find by Selfie or AI Search)"
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() =>
               setSelected(
-                selected.size === photos.length
-                  ? new Set()
-                  : new Set(photos.map((p) => p.id || p.photo_id || "").filter(Boolean))
+                selected.size === photos.length ? new Set() : new Set(allPhotoIds)
               )
             }
             disabled={photos.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40"
           >
-            {selected.size === photos.length && photos.length > 0 ? "Clear Selection" : "Select All"}
-          </button>
-          <button
-            onClick={handleDriveExport}
-            disabled={selected.size === 0 || exportingDrive}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-500 disabled:opacity-40"
-          >
-            {exportingDrive ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Cloud className="h-3.5 w-3.5" />}
-            Export to Drive ({selected.size})
-          </button>
-          <button
-            onClick={handleSaveCollection}
-            disabled={selected.size === 0}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs font-medium disabled:opacity-40"
-          >
-            <Layers className="h-3.5 w-3.5" /> Save Collection ({selected.size})
-          </button>
-          <button
-            onClick={handleZip}
-            disabled={selected.size === 0}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white disabled:opacity-40"
-          >
-            <Download className="h-3.5 w-3.5" /> Download ZIP
-          </button>
-          <button
-            onClick={handleDeleteSelected}
-            disabled={selected.size === 0}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/40 px-3 py-2 text-xs font-medium text-rose-500 hover:bg-rose-500/10 disabled:opacity-40"
-          >
-            <Trash2 className="h-3.5 w-3.5" /> Delete
-          </button>
+            {selected.size === photos.length && photos.length > 0
+              ? "Clear Selection"
+              : "Select All"}
+          </Button>
         </div>
       }
     >
-      {error && <div className="mb-4"><ErrorBanner message={error} /></div>}
+      {error && (
+        <div className="mb-4">
+          <ErrorBanner message={error} onDismiss={() => setError(null)} />
+        </div>
+      )}
       {exportingDrive && (
         <div className="mb-4">
           <LoadingProgressBar
@@ -159,83 +197,112 @@ export default function ResultsGalleryPage() {
         </div>
       )}
       {statusMsg && (
-        <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-500">
-          {statusMsg}
+        <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600 dark:text-emerald-400">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{statusMsg}</span>
         </div>
       )}
       {driveShareUrl && (
-        <div className="mb-4 rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="font-semibold text-blue-400">
+        <div className="mb-4 rounded-2xl border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="font-semibold text-blue-600 dark:text-blue-400">
               Drive Folder Ready (Anyone with link can edit)
             </div>
             <a
               href={driveShareUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs text-blue-300 underline break-all"
+              className="inline-flex items-center gap-1 text-xs text-blue-500 dark:text-blue-300 underline break-all"
             >
-              {driveShareUrl} <ExternalLink className="h-3 w-3" />
+              {driveShareUrl} <ExternalLink className="h-3 w-3 shrink-0" />
             </a>
           </div>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={async () => {
               await navigator.clipboard.writeText(driveShareUrl);
               setCopiedUrl(true);
+              toast({ title: "Share link copied", variant: "success" });
               setTimeout(() => setCopiedUrl(false), 2000);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/40 px-3 py-1.5 text-xs font-medium text-blue-300 hover:bg-blue-500/20"
+            icon={
+              copiedUrl ? (
+                <Check className="h-3.5 w-3.5 text-emerald-500" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )
+            }
           >
-            {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
             {copiedUrl ? "Copied!" : "Copy Link"}
-          </button>
+          </Button>
         </div>
       )}
 
       {loading ? (
         <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
-          <Skeleton className="h-52" />
-          <Skeleton className="h-52" />
-          <Skeleton className="h-52" />
-          <Skeleton className="h-52" />
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div
+              key={i}
+              className="rounded-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-900/50"
+            >
+              <Skeleton className="aspect-square w-full rounded-none" />
+              <div className="p-3 flex items-center justify-between gap-2">
+                <Skeleton className="h-3 w-24 rounded-md" />
+                <Skeleton className="h-4 w-10 rounded-full" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : photos.length === 0 ? (
         <EmptyState
+          illustration="/assets/empty/empty-gallery.webp"
           title="No photos indexed yet"
           description="Scan a local folder or Google Drive folder first."
         />
       ) : (
         <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
-          {photos.map((p) => {
+          {photos.map((p, idx) => {
             const id = p.id || p.photo_id || "";
-            const isSel = selected.has(id);
             return (
-              <Card
+              <PhotoTile
                 key={id}
-                className={`overflow-hidden cursor-pointer transition-all ${
-                  isSel ? "ring-2 ring-blue-500" : ""
-                }`}
-              >
-                <div onClick={() => toggle(id)} className="relative aspect-square bg-zinc-900">
-                  <img
-                    src={thumbnailUrl(id)}
-                    alt={p.file_name}
-                    className="h-full w-full object-cover"
-                  />
-                  <div className="absolute top-2 right-2 rounded-md bg-black/60 p-1 text-white">
-                    {isSel ? <CheckSquare className="h-4 w-4 text-blue-400" /> : <Square className="h-4 w-4" />}
-                  </div>
-                </div>
-                <div className="p-3 flex items-center justify-between gap-2">
-                  <span className="truncate text-xs font-medium">{p.file_name}</span>
-                  {p.quality_score != null && <Badge>{Math.round(p.quality_score)}%</Badge>}
-                </div>
-              </Card>
+                id={id}
+                fileName={p.file_name}
+                confidence={p.quality_score != null ? p.quality_score / 100 : undefined}
+                confidenceLabel={
+                  p.quality_score != null ? `${Math.round(p.quality_score)}%` : undefined
+                }
+                selected={selected.has(id)}
+                onToggleSelect={toggle}
+                onOpenLightbox={() => setLightboxIndex(idx)}
+              />
             );
           })}
         </div>
       )}
+
+      <SelectionBar
+        selectedCount={selected.size}
+        totalCount={allPhotoIds.length}
+        onClear={() => setSelected(new Set())}
+        onSelectAll={() => setSelected(new Set(allPhotoIds))}
+        onExportDrive={handleDriveExport}
+        onSaveCollection={handleSaveCollection}
+        onDownloadZip={handleZip}
+        onDeleteSelected={handleDeleteSelected}
+        exporting={exportingDrive}
+        downloadingZip={downloadingZip}
+      />
+
+      <Lightbox
+        photos={lightboxPhotos}
+        activeIndex={lightboxIndex}
+        onClose={() => setLightboxIndex(null)}
+        onNavigate={setLightboxIndex}
+        selectedIds={selected}
+        onToggleSelect={toggle}
+      />
     </AppShell>
   );
 }
