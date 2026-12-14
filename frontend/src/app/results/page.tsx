@@ -99,10 +99,24 @@ export default function ResultsGalleryPage() {
 
   return (
     <AppShell
-      title="Matching Results Gallery"
-      subtitle="Select photos to organize into collections, export to cloud, or download as ZIP"
+      title="All Indexed Photos"
+      subtitle="Shows all scanned/uploaded photos in your session (for matched-only results, use Find by Selfie or AI Search)"
       actions={
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              setSelected(
+                selected.size === photos.length
+                  ? new Set()
+                  : new Set(photos.map((p) => p.id || p.photo_id || "").filter(Boolean))
+              )
+            }
+            disabled={photos.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40"
+          >
+            {selected.size === photos.length && photos.length > 0 ? "Clear Selection" : "Select All"}
+          </button>
           <button
             onClick={handleDriveExport}
             disabled={selected.size === 0 || exportingDrive}

@@ -22,7 +22,7 @@ export default function AISearchPage() {
   >([]);
   const [loading, setLoading] = useState(false);
   const [indexing, setIndexing] = useState(false);
-  const [minSimilarity, setMinSimilarity] = useState(0.5);
+  const [minSimilarity, setMinSimilarity] = useState(0.35);
   const [lastSelfieFile, setLastSelfieFile] = useState<File | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);

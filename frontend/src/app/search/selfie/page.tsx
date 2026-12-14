@@ -252,11 +252,15 @@ export default function SelfieFinderPage() {
   };
 
   const handleSaveCollection = async () => {
-    if (selectedPhotos.size === 0) return;
+    const targetIds =
+      selectedPhotos.size > 0
+        ? Array.from(selectedPhotos)
+        : results.map((r) => r.photo_id);
+    if (targetIds.length === 0) return;
     const name = window.prompt("Collection name:");
     if (!name?.trim()) return;
     try {
-      const res = await api.createCollection(name.trim(), "", Array.from(selectedPhotos));
+      const res = await api.createCollection(name.trim(), "", targetIds);
       setStatusMsg(`Saved collection "${res.name}" (${res.photo_count} photos).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save collection");
@@ -264,9 +268,13 @@ export default function SelfieFinderPage() {
   };
 
   const handleZip = async () => {
-    if (selectedPhotos.size === 0) return;
+    const targetIds =
+      selectedPhotos.size > 0
+        ? Array.from(selectedPhotos)
+        : results.map((r) => r.photo_id);
+    if (targetIds.length === 0) return;
     try {
-      const blob = await api.downloadZip(Array.from(selectedPhotos), "selfie_matches.zip");
+      const blob = await api.downloadZip(targetIds, "selfie_matches.zip");
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -577,7 +585,20 @@ export default function SelfieFinderPage() {
             {results.length} Matched Photo{results.length === 1 ? "" : "s"}{" "}
             {lastMode === "co_occurrence" && "(Co-occurrence)"}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                setSelectedPhotos(
+                  selectedPhotos.size === results.length
+                    ? new Set()
+                    : new Set(results.map((r) => r.photo_id))
+                )
+              }
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            >
+              {selectedPhotos.size === results.length ? "Clear Selection" : "Select All"}
+            </button>
             <button
               onClick={handleDriveExport}
               disabled={exportingDrive}
@@ -596,17 +617,15 @@ export default function SelfieFinderPage() {
             </button>
             <button
               onClick={handleSaveCollection}
-              disabled={selectedPhotos.size === 0}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
             >
-              <Layers className="h-3.5 w-3.5" /> Save Collection ({selectedPhotos.size})
+              <Layers className="h-3.5 w-3.5" /> Save Collection ({selectedPhotos.size > 0 ? selectedPhotos.size : results.length})
             </button>
             <button
               onClick={handleZip}
-              disabled={selectedPhotos.size === 0}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500"
             >
-              <Download className="h-3.5 w-3.5" /> Download ZIP
+              <Download className="h-3.5 w-3.5" /> Download ZIP ({selectedPhotos.size > 0 ? selectedPhotos.size : results.length})
             </button>
           </div>
         </div>
