@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Check, CheckSquare, Cloud, Copy, Download, ExternalLink, Layers, Loader2, Square, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
+import { Badge, Card, EmptyState, ErrorBanner, LoadingProgressBar, Skeleton } from "@/components/ui";
 import { PhotoItem, api, thumbnailUrl } from "@/lib/api";
 
 export default function ResultsGalleryPage() {
@@ -150,6 +150,14 @@ export default function ResultsGalleryPage() {
       }
     >
       {error && <div className="mb-4"><ErrorBanner message={error} /></div>}
+      {exportingDrive && (
+        <div className="mb-4">
+          <LoadingProgressBar
+            label="Exporting selected photos to Google Drive..."
+            hint="Creating Drive folder and uploading photos."
+          />
+        </div>
+      )}
       {statusMsg && (
         <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-500">
           {statusMsg}

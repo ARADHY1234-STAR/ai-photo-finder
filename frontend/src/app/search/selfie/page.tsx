@@ -20,7 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState, ErrorBanner } from "@/components/ui";
+import { Badge, Card, EmptyState, ErrorBanner, LoadingProgressBar } from "@/components/ui";
 import { AlbumItem, JobItem, api, thumbnailUrl } from "@/lib/api";
 
 interface SelfieItem {
@@ -571,13 +571,31 @@ export default function SelfieFinderPage() {
           >
             {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             {searching
-              ? "Scanning Faces..."
+              ? "Matching Faces..."
               : selfies.length > 1
               ? `Find Photos With All ${selfies.length} People`
               : "Find Matching Photos"}
           </button>
+
+          {searching && (
+            <div className="mt-3">
+              <LoadingProgressBar
+                label="Analyzing selfie & matching faces across your indexed photos..."
+                hint="First search after server startup may take ~10–20s to warm up the AI model."
+              />
+            </div>
+          )}
         </Card>
       </div>
+
+      {exportingDrive && (
+        <div className="mb-4">
+          <LoadingProgressBar
+            label="Exporting matched photos to cloud drive..."
+            hint="Creating folder and uploading selected photos."
+          />
+        </div>
+      )}
 
       {results.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">

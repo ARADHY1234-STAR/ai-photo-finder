@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Camera, Sparkles, Upload, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState, ErrorBanner } from "@/components/ui";
+import { Badge, Card, EmptyState, ErrorBanner, LoadingProgressBar } from "@/components/ui";
 import { api, thumbnailUrl } from "@/lib/api";
 
 export default function AISearchPage() {
@@ -162,6 +162,19 @@ export default function AISearchPage() {
       }
     >
       {error && <div className="mb-4"><ErrorBanner message={error} /></div>}
+      {indexing && (
+        <div className="mb-4">
+          <LoadingProgressBar
+            label="Indexing photos with OpenCLIP for natural-language search..."
+            hint="Processing unindexed photos on the server."
+          />
+        </div>
+      )}
+      {loading && (
+        <div className="mb-4">
+          <LoadingProgressBar label="Searching photos..." />
+        </div>
+      )}
       {statusMsg && (
         <div className="mb-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-500">
           {statusMsg}

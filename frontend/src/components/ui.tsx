@@ -1,4 +1,6 @@
-import React from "react";
+"use client";
+
+import React, { useEffect, useState } from "react";
 
 export function Card({
   children,
@@ -62,6 +64,43 @@ export function ErrorBanner({ message }: { message: string }) {
   return (
     <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-600 dark:text-rose-400">
       {message}
+    </div>
+  );
+}
+
+export function LoadingProgressBar({
+  label,
+  hint = "Please wait, this may take a few seconds...",
+}: {
+  label: string;
+  hint?: string;
+}) {
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    const start = Date.now();
+    const id = window.setInterval(() => {
+      setElapsed(Math.floor((Date.now() - start) / 1000));
+    }, 500);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Asymptotically approach 92% so users see continuous motion while waiting
+  const pct = Math.min(92, Math.round(15 + 77 * (1 - Math.exp(-elapsed / 8))));
+
+  return (
+    <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-3 space-y-2">
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <span className="font-medium text-blue-600 dark:text-blue-300">{label}</span>
+        <span className="text-zinc-500 dark:text-zinc-400 tabular-nums">{elapsed}s</span>
+      </div>
+      <div className="h-2 w-full rounded-full bg-blue-950/20 dark:bg-zinc-800 overflow-hidden">
+        <div
+          className="h-full rounded-full bg-blue-600 transition-all duration-500 ease-out animate-pulse"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <div className="text-[11px] text-zinc-500 dark:text-zinc-400">{hint}</div>
     </div>
   );
 }
