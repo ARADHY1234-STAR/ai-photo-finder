@@ -28,10 +28,10 @@ export function Card({
 }: CardProps) {
   const variantStyles = {
     default:
-      "rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 shadow-sm",
+      "rounded-xl border border-zinc-200 dark:border-white/10 bg-white/80 dark:bg-white/5 backdrop-blur-xl shadow-sm",
     glass: "rounded-2xl glass",
     interactive:
-      "rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/70 shadow-sm transition-[transform,border-color,box-shadow] duration-200 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-zinc-300 dark:hover:border-zinc-600 hover:shadow-md",
+      "rounded-2xl border border-zinc-200 dark:border-white/10 bg-white/80 dark:bg-white/5 backdrop-blur-xl shadow-sm transition-[transform,border-color,box-shadow] duration-200 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-zinc-300 dark:hover:border-white/20 hover:shadow-md",
   }[variant];
 
   return (
@@ -223,7 +223,7 @@ export function EmptyState({
 }) {
   return (
     <div
-      className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 dark:border-zinc-800 bg-white/40 dark:bg-zinc-900/30 p-8 sm:p-10 text-center ${className}`}
+      className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 dark:border-white/10 bg-white/50 dark:bg-white/[0.03] backdrop-blur-xl p-8 sm:p-10 text-center ${className}`}
     >
       {illustration && (
         <Illustration
@@ -231,8 +231,8 @@ export function EmptyState({
           alt={illustrationAlt || title}
           width={240}
           height={135}
-          className="mb-4 h-24 w-40 rounded-2xl border border-zinc-200/60 dark:border-white/10 bg-zinc-950 shadow-sm"
-          imgClassName="object-cover"
+          className="mb-4 h-24 w-40 rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 shadow-sm dark:bg-none dark:ring-0 dark:shadow-none"
+          imgClassName="object-cover dark:mix-blend-screen"
           fallbackIcon={fallbackIcon}
         />
       )}

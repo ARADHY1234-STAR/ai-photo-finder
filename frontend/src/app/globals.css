@@ -61,9 +61,35 @@
 }
 
 body {
-  background-color: var(--bg);
+  background-color: #fafafa;
+  background-image:
+    radial-gradient(60rem 40rem at 10% -10%, rgb(37 99 235 / 0.12), transparent 60%),
+    radial-gradient(50rem 36rem at 90% -5%, rgb(16 185 129 / 0.10), transparent 60%);
+  background-attachment: fixed;
   color: var(--fg);
   font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+}
+
+.dark body {
+  background-color: #07080c;
+  background-image:
+    radial-gradient(60rem 40rem at 10% -10%, rgb(37 99 235 / 0.30), transparent 60%),
+    radial-gradient(50rem 36rem at 90% -5%, rgb(16 185 129 / 0.22), transparent 60%),
+    radial-gradient(45rem 30rem at 50% 115%, rgb(37 99 235 / 0.14), transparent 60%);
+  background-attachment: fixed;
+}
+
+.dark body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse at top, black, transparent 70%);
 }
 
 .glass {

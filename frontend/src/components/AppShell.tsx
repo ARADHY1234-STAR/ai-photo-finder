@@ -127,8 +127,8 @@ export function AppShell({
   }, [moreOpen, sheetOpen]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100">
-      <header className="sticky top-0 z-30 border-b border-zinc-200/80 dark:border-white/10 bg-white/75 dark:bg-zinc-950/75 backdrop-blur-xl pt-safe">
+    <div className="min-h-screen flex flex-col bg-transparent text-zinc-900 dark:text-zinc-100">
+      <header className="sticky top-0 z-30 border-b border-zinc-200/80 dark:border-white/10 bg-white/75 dark:bg-white/5 backdrop-blur-xl pt-safe">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6">
             <Link
@@ -283,7 +283,7 @@ export function AppShell({
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-6 pb-28 md:pb-10">
+      <main className="flex-1 bg-transparent max-w-6xl w-full mx-auto px-4 sm:px-6 pt-6 pb-28 md:pb-10">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold tracking-tight">{title}</h1>

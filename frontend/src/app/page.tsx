@@ -97,10 +97,10 @@ export default function HomePage() {
   const liveValidationMsg = publicLink.trim() ? validateDriveInput(publicLink) : null;
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 flex flex-col justify-between">
-      {/* Layered hero background for light & dark themes */}
+    <div className="relative min-h-screen overflow-hidden bg-transparent text-zinc-900 dark:text-zinc-100 flex flex-col justify-between">
+      {/* Optional subtle hero texture */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="hidden dark:block absolute inset-0 opacity-55">
+        <div className="hidden dark:block absolute inset-0 opacity-35">
           <Illustration
             src="/assets/home/hero-bg-dark.webp"
             alt=""
@@ -108,10 +108,10 @@ export default function HomePage() {
             priority
             sizes="100vw"
             className="h-full w-full"
-            imgClassName="object-cover"
+            imgClassName="object-cover mix-blend-screen"
           />
         </div>
-        <div className="dark:hidden absolute inset-0 opacity-70">
+        <div className="dark:hidden absolute inset-0 opacity-20">
           <Illustration
             src="/assets/home/hero-bg-light.webp"
             alt=""
@@ -122,7 +122,6 @@ export default function HomePage() {
             imgClassName="object-cover"
           />
         </div>
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-zinc-50/40 to-zinc-50 dark:via-zinc-950/50 dark:to-zinc-950" />
       </div>
 
       {/* Header */}
@@ -187,15 +186,15 @@ export default function HomePage() {
 
             <motion.div variants={fadeUp} className="lg:col-span-5">
               <div className="relative mx-auto max-w-md lg:max-w-none animate-float">
-                <div className="absolute -inset-3 rounded-3xl bg-gradient-to-tr from-blue-600/20 via-transparent to-emerald-500/20 blur-2xl" />
+                <div className="absolute -inset-6 rounded-3xl bg-gradient-to-tr from-blue-600/40 via-transparent to-emerald-500/40 blur-3xl opacity-40" />
                 <Illustration
                   src="/assets/home/hero-match.webp"
                   alt="AI selfie matching preview"
                   width={1024}
                   height={576}
                   priority
-                  className="relative aspect-video w-full rounded-3xl border border-zinc-200/80 dark:border-white/15 bg-zinc-950 shadow-2xl shadow-black/20 dark:shadow-black/60"
-                  imgClassName="object-cover"
+                  className="relative aspect-video w-full rounded-3xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 shadow-[0_0_120px_-30px_rgb(37_99_235/0.55)] dark:bg-none dark:ring-0 dark:shadow-none"
+                  imgClassName="object-cover dark:mix-blend-screen"
                   fallbackIcon={<Sparkles className="h-10 w-10 text-blue-400" />}
                 />
               </div>
@@ -236,8 +235,8 @@ export default function HomePage() {
                   alt="Google account access"
                   width={160}
                   height={96}
-                  className="h-20 w-28 rounded-2xl border border-zinc-200/60 dark:border-white/10 bg-zinc-950 mb-5 shadow-sm"
-                  imgClassName="object-cover"
+                  className="h-20 w-28 rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 shadow-sm dark:bg-none dark:ring-0 dark:shadow-none mb-5"
+                  imgClassName="object-cover dark:mix-blend-screen"
                   fallbackIcon={<Cloud className="h-7 w-7 text-blue-400" />}
                 />
                 <h2 className="text-lg font-semibold tracking-tight">
@@ -289,8 +288,8 @@ export default function HomePage() {
                   alt="Public Drive link access"
                   width={160}
                   height={96}
-                  className="h-20 w-28 rounded-2xl border border-zinc-200/60 dark:border-white/10 bg-zinc-950 mb-5 shadow-sm"
-                  imgClassName="object-cover"
+                  className="h-20 w-28 rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 shadow-sm dark:bg-none dark:ring-0 dark:shadow-none mb-5"
+                  imgClassName="object-cover dark:mix-blend-screen"
                   fallbackIcon={<Link2 className="h-7 w-7 text-emerald-400" />}
                 />
                 <h2 className="text-lg font-semibold tracking-tight">

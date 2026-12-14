@@ -788,7 +788,8 @@ export default function SelfieFinderPage() {
                   alt="Source folder"
                   width={44}
                   height={44}
-                  className="h-10 w-10 rounded-xl border border-zinc-200/70 dark:border-white/10 bg-zinc-950 shrink-0"
+                  className="h-10 w-10 rounded-xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 dark:bg-none dark:ring-0 shrink-0"
+                  imgClassName="object-cover dark:mix-blend-screen"
                   fallbackIcon={<FolderOpen className="h-4 w-4" />}
                 />
                 <div className="min-w-0">
@@ -963,7 +964,8 @@ export default function SelfieFinderPage() {
                   alt="Reference selfies"
                   width={44}
                   height={44}
-                  className="h-10 w-10 rounded-xl border border-zinc-200/70 dark:border-white/10 bg-zinc-950 shrink-0"
+                  className="h-10 w-10 rounded-xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 dark:bg-none dark:ring-0 shrink-0"
+                  imgClassName="object-cover dark:mix-blend-screen"
                   fallbackIcon={<Camera className="h-4 w-4" />}
                 />
                 <div className="min-w-0">
@@ -1226,7 +1228,8 @@ export default function SelfieFinderPage() {
                   alt="Matched photos"
                   width={44}
                   height={44}
-                  className="h-10 w-10 rounded-xl border border-zinc-200/70 dark:border-white/10 bg-zinc-950 shrink-0"
+                  className="h-10 w-10 rounded-xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 dark:bg-none dark:ring-0 shrink-0"
+                  imgClassName="object-cover dark:mix-blend-screen"
                   fallbackIcon={<Users className="h-4 w-4" />}
                 />
                 <div className="min-w-0">
