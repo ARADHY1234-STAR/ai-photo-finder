@@ -77,6 +77,7 @@ class FaceEngine:
         min_det_score: float = 0.42,
         save_crops_dir: Path | None = None,
         photo_id_str: str | None = None,
+        tta: bool = False,
     ) -> list[DetectedFace]:
         """Detect all faces in an image and return normalized 512-d ArcFace embeddings."""
         with Image.open(image_path) as img:
@@ -88,8 +89,10 @@ class FaceEngine:
 
         app = self._get_app()
         faces = app.get(bgr)
-        if not faces and float(np.mean(bgr)) < 95.0:
+        if not faces:
             faces = app.get(enhance_low_light_bgr(bgr))
+
+        flipped_faces = app.get(cv2.flip(bgr, 1)) if (tta and faces) else []
         results: list[DetectedFace] = []
 
         for idx, face in enumerate(faces):
@@ -108,7 +111,19 @@ class FaceEngine:
             if bw < 8 or bh < 8:
                 continue
 
-            emb = l2_normalize(np.asarray(face.embedding, dtype=np.float32)).tolist()
+            raw_emb = l2_normalize(np.asarray(face.embedding, dtype=np.float32))
+            if flipped_faces:
+                orig_cx = (x1_clamped + x2_clamped) * 0.5
+                orig_cy = (y1_clamped + y2_clamped) * 0.5
+                mirrored_cx = float(width) - orig_cx
+                best_flip = min(
+                    flipped_faces,
+                    key=lambda ff: ((ff.bbox[0] + ff.bbox[2]) * 0.5 - mirrored_cx) ** 2
+                    + ((ff.bbox[1] + ff.bbox[3]) * 0.5 - orig_cy) ** 2,
+                )
+                flip_emb = l2_normalize(np.asarray(best_flip.embedding, dtype=np.float32))
+                raw_emb = l2_normalize(raw_emb + flip_emb)
+            emb = raw_emb.tolist()
             kps = face.kps.tolist() if getattr(face, "kps", None) is not None else None
 
             crop_bgr = None

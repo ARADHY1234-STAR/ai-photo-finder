@@ -47,7 +47,7 @@ export default function SelfieFinderPage() {
   const [scanJob, setScanJob] = useState<JobItem | null>(null);
 
   const [selfies, setSelfies] = useState<SelfieItem[]>([]);
-  const [minSimilarity, setMinSimilarity] = useState(0.4);
+  const [minSimilarity, setMinSimilarity] = useState(0.35);
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState<MatchedPhoto[]>([]);
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set());
@@ -500,6 +500,7 @@ export default function SelfieFinderPage() {
                 onChange={(e) => setMinSimilarity(parseFloat(e.target.value))}
                 className="w-24"
               />
+              <span className="text-[11px] text-zinc-400">(35–40% best for varied angles / AI refs)</span>
             </div>
           </div>
 

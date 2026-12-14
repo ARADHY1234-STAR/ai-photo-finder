@@ -59,7 +59,7 @@ def search_by_persons(
 @router.post("/selfie", dependencies=[Depends(rate_limit("selfie_search", 20, 60))])
 async def search_by_selfie(
     file: UploadFile = File(...),
-    min_similarity: float = Query(default=0.50, ge=0.0, le=1.0),
+    min_similarity: float = Query(default=settings.DEFAULT_SELFIE_SIMILARITY, ge=0.0, le=1.0),
     limit: int = Query(default=50, ge=1, le=200),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -71,7 +71,7 @@ async def search_by_selfie(
         tmp_path = Path(tmp.name)
 
     try:
-        faces = face_engine.detect_and_embed(tmp_path)
+        faces = face_engine.detect_and_embed(tmp_path, tta=True)
     finally:
         tmp_path.unlink(missing_ok=True)
 
@@ -117,7 +117,7 @@ async def search_by_selfies(
             tmp_path = Path(tmp.name)
 
         try:
-            faces = face_engine.detect_and_embed(tmp_path)
+            faces = face_engine.detect_and_embed(tmp_path, tta=True)
         finally:
             tmp_path.unlink(missing_ok=True)
 
