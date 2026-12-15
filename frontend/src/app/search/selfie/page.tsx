@@ -134,6 +134,37 @@ export default function SelfieFinderPage() {
   const step2Ref = useRef<HTMLDivElement | null>(null);
   const step3Ref = useRef<HTMLDivElement | null>(null);
 
+  const [driveBrowserOpen, setDriveBrowserOpen] = useState(false);
+  const [driveFolders, setDriveFolders] = useState<{ id: string; name: string }[]>([]);
+  const [driveBreadcrumbs, setDriveBreadcrumbs] = useState<{ id: string; name: string }[]>([
+    { id: "root", name: "My Drive" },
+  ]);
+  const [loadingDriveFolders, setLoadingDriveFolders] = useState(false);
+  const [driveBrowserNeedsAuth, setDriveBrowserNeedsAuth] = useState(false);
+
+  const loadDriveFolder = useCallback(async (folderId: string, folderName?: string, resetTrail = false) => {
+    setLoadingDriveFolders(true);
+    setDriveBrowserNeedsAuth(false);
+    try {
+      const res = await api.listGoogleFolders(folderId);
+      setDriveFolders(res.folders);
+      if (resetTrail) {
+        setDriveBreadcrumbs([{ id: "root", name: "My Drive" }]);
+      } else if (folderName) {
+        setDriveBreadcrumbs((prev) => {
+          const existingIdx = prev.findIndex((b) => b.id === folderId);
+          if (existingIdx >= 0) return prev.slice(0, existingIdx + 1);
+          return [...prev, { id: folderId, name: folderName }];
+        });
+      }
+    } catch {
+      setDriveBrowserNeedsAuth(true);
+      setDriveFolders([]);
+    } finally {
+      setLoadingDriveFolders(false);
+    }
+  }, []);
+
   const stopCamera = useCallback(() => {
     if (countdownTimerRef.current !== null) {
       window.clearInterval(countdownTimerRef.current);
@@ -864,6 +895,21 @@ export default function SelfieFinderPage() {
                         </label>
 
                         <div className="flex items-center gap-2">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => {
+                              const next = !driveBrowserOpen;
+                              setDriveBrowserOpen(next);
+                              if (next && driveFolders.length === 0) {
+                                loadDriveFolder("root", undefined, true);
+                              }
+                            }}
+                            icon={<FolderOpen className="h-3.5 w-3.5" />}
+                          >
+                            {driveBrowserOpen ? "Hide Drive Folders" : "Browse My Drive"}
+                          </Button>
                           <select
                             value={selectedAlbumId}
                             onChange={(e) => setSelectedAlbumId(e.target.value)}
@@ -880,6 +926,99 @@ export default function SelfieFinderPage() {
                         </div>
                       </div>
                     </form>
+
+                    {driveBrowserOpen && (
+                      <div className="rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-white/[0.03] p-3 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1 text-xs">
+                            {driveBreadcrumbs.map((crumb, idx) => (
+                              <React.Fragment key={crumb.id}>
+                                {idx > 0 && <span className="text-zinc-400">/</span>}
+                                <button
+                                  type="button"
+                                  onClick={() => loadDriveFolder(crumb.id, crumb.name)}
+                                  className="font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                                >
+                                  {crumb.name}
+                                </button>
+                              </React.Fragment>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              loadDriveFolder(
+                                driveBreadcrumbs[driveBreadcrumbs.length - 1]?.id || "root"
+                              )
+                            }
+                            className="text-[11px] text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 cursor-pointer"
+                          >
+                            Refresh
+                          </button>
+                        </div>
+
+                        {loadingDriveFolders ? (
+                          <div className="py-4 text-center text-xs text-zinc-500">
+                            Loading your Google Drive folders...
+                          </div>
+                        ) : driveBrowserNeedsAuth ? (
+                          <div className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs text-zinc-500">
+                            <span>Sign in with Google Drive to browse your folders.</span>
+                            <Button
+                              type="button"
+                              variant="primary"
+                              size="sm"
+                              onClick={async () => {
+                                try {
+                                  const { auth_url } = await api.googleLoginUrl();
+                                  window.location.href = auth_url;
+                                } catch (err) {
+                                  setError(
+                                    err instanceof Error ? err.message : "Failed to start Google sign-in"
+                                  );
+                                }
+                              }}
+                            >
+                              Connect Google Drive
+                            </Button>
+                          </div>
+                        ) : driveFolders.length === 0 ? (
+                          <div className="py-3 text-center text-xs text-zinc-500">
+                            No subfolders here. You can select this folder or go back up.
+                          </div>
+                        ) : (
+                          <div className="max-h-48 overflow-y-auto divide-y divide-zinc-200/70 dark:divide-white/10">
+                            {driveFolders.map((folder) => (
+                              <div
+                                key={folder.id}
+                                className="flex items-center justify-between gap-2 py-1.5 px-1 text-xs"
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => loadDriveFolder(folder.id, folder.name)}
+                                  className="flex items-center gap-2 min-w-0 flex-1 text-left font-medium hover:text-blue-600 dark:hover:text-blue-400 cursor-pointer"
+                                >
+                                  <FolderOpen className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                                  <span className="truncate">{folder.name}</span>
+                                </button>
+                                <Button
+                                  type="button"
+                                  variant="emerald"
+                                  size="sm"
+                                  onClick={() => {
+                                    setDriveUrl(`https://drive.google.com/drive/folders/${folder.id}`);
+                                    setUsePublicApiKey(false);
+                                    setDriveBrowserOpen(false);
+                                  }}
+                                >
+                                  Select
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
 
                     {scanningDrive && (
                       <LoadingProgressBar
