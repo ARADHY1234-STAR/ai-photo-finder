@@ -1,25 +1,45 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, CheckCircle2, Sparkles, Upload, X } from "lucide-react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { Camera, CheckCircle2, Search, Sparkles, Upload, X } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Lightbox, type LightboxPhoto } from "@/components/Lightbox";
 import { PhotoTile } from "@/components/PhotoTile";
 import { SelectionBar } from "@/components/SelectionBar";
 import {
+  Badge,
   Button,
   Card,
   EmptyState,
   ErrorBanner,
+  FileButton,
+  InfoTooltip,
   LoadingProgressBar,
+  RangeSlider,
   Skeleton,
   useToast,
 } from "@/components/ui";
 import { api } from "@/lib/api";
+import { ease, spring } from "@/lib/motion";
+
+const STRICTNESS_PRESETS = [
+  { id: "strict", label: "Strict", value: 0.55 },
+  { id: "balanced", label: "Balanced", value: 0.35 },
+  { id: "loose", label: "Loose", value: 0.25 },
+] as const;
+
+const EXAMPLE_PROMPTS = [
+  "wearing a black shirt at the beach",
+  "birthday cake",
+  "group photo outdoors",
+];
 
 export default function AISearchPage() {
   const { toast } = useToast();
+  const reducedMotion = useReducedMotion();
 
+  const [activeTab, setActiveTab] = useState<"selfie" | "describe">("selfie");
   const [nlQuery, setNlQuery] = useState("");
   const [nlResults, setNlResults] = useState<
     Array<{ photo_id: string; file_name: string; quality_score: number | null; similarity: number }>
@@ -288,20 +308,33 @@ export default function AISearchPage() {
       ? selfieLightboxPhotos
       : [];
 
+  const activePreset = STRICTNESS_PRESETS.find(
+    (p) => Math.abs(p.value - minSimilarity) < 0.03
+  )?.id;
+
   return (
     <AppShell
-      title="AI Visual & Selfie Search"
-      subtitle="Find photos by reference selfie similarity or natural-language CLIP queries"
+      eyebrow="AI Search"
+      title="Find Photos with AI"
+      subtitle="Search with a selfie or describe what’s in the photo"
       actions={
-        <Button
-          variant="secondary"
-          size="sm"
-          loading={indexing}
-          onClick={handleIndexVisual}
-          icon={<Sparkles className="h-3.5 w-3.5 text-amber-500" />}
-        >
-          {indexing ? "Indexing..." : "Index Visual Embeddings"}
-        </Button>
+        <div className="inline-flex items-center gap-2">
+          {statusMsg && !indexing && (
+            <Badge variant="success" className="hidden sm:inline-flex">
+              Ready
+            </Badge>
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            loading={indexing}
+            onClick={handleIndexVisual}
+            icon={<Sparkles className="h-3.5 w-3.5 text-amber-500" />}
+          >
+            {indexing ? "Preparing..." : "Prepare photos for search"}
+          </Button>
+          <InfoTooltip text="Index Visual Embeddings (OpenCLIP)" />
+        </div>
       }
     >
       {error && (
@@ -312,7 +345,7 @@ export default function AISearchPage() {
       {indexing && (
         <div className="mb-4">
           <LoadingProgressBar
-            label="Indexing photos with OpenCLIP for natural-language search..."
+            label="Preparing photos for visual search..."
             hint="Processing unindexed photos on the server."
           />
         </div>
@@ -337,57 +370,294 @@ export default function AISearchPage() {
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2 mb-8">
-        <Card variant="glass" className="p-6">
-          <h2 className="font-semibold flex items-center gap-2 mb-2 text-sm sm:text-base">
-            <Upload className="h-4 w-4 text-blue-500" /> Search by Reference Selfie
-          </h2>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-4">
-            Upload a selfie to extract its 512-d ArcFace embedding and rank matching photos via pgvector.
-          </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handleSelfieUpload}
-              disabled={loading}
-              className="block flex-1 min-w-[200px] text-sm text-zinc-500 dark:text-zinc-400 file:mr-3 file:rounded-xl file:border-0 file:bg-blue-600 file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-blue-500 file:cursor-pointer"
-            />
-            {!cameraOpen ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={startCamera}
-                disabled={loading}
-                icon={<Camera className="h-4 w-4 text-blue-500" />}
-              >
-                Use Live Camera
-              </Button>
-            ) : (
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={stopCamera}
-                icon={<X className="h-4 w-4" />}
-              >
-                Close Camera
-              </Button>
-            )}
+      {/* Unified Glass Card with Segmented Tab Control */}
+      <Card variant="glass" className="p-5 sm:p-6 mb-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <div
+            role="tablist"
+            aria-label="Search mode"
+            className="inline-flex rounded-xl bg-zinc-200/75 dark:bg-zinc-900/90 p-1 border border-zinc-200 dark:border-white/10"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "selfie"}
+              onClick={() => setActiveTab("selfie")}
+              className={`relative inline-flex items-center gap-2 rounded-lg px-4 min-h-[40px] text-xs sm:text-sm font-medium transition-colors cursor-pointer z-10 ${
+                activeTab === "selfie"
+                  ? "text-white"
+                  : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
+              }`}
+            >
+              {activeTab === "selfie" && (
+                <motion.span
+                  layoutId="ai-search-tab-pill"
+                  transition={spring}
+                  className="absolute inset-0 -z-10 rounded-lg bg-gradient-to-b from-blue-500 to-indigo-600 shadow-sm"
+                />
+              )}
+              <Upload className="h-3.5 w-3.5" />
+              <span>Search with a selfie</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "describe"}
+              onClick={() => setActiveTab("describe")}
+              className={`relative inline-flex items-center gap-2 rounded-lg px-4 min-h-[40px] text-xs sm:text-sm font-medium transition-colors cursor-pointer z-10 ${
+                activeTab === "describe"
+                  ? "text-white"
+                  : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
+              }`}
+            >
+              {activeTab === "describe" && (
+                <motion.span
+                  layoutId="ai-search-tab-pill"
+                  transition={spring}
+                  className="absolute inset-0 -z-10 rounded-lg bg-gradient-to-b from-blue-500 to-indigo-600 shadow-sm"
+                />
+              )}
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Describe the photo</span>
+            </button>
           </div>
 
-          {cameraOpen && (
-            <div className="mt-4 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-black p-3">
-              <video
-                ref={videoRef}
-                autoPlay
-                playsInline
-                muted
-                className="w-full max-h-64 rounded-xl object-cover -scale-x-100"
-              />
-              <div className="mt-3 flex justify-end">
+          <InfoTooltip
+            text={
+              activeTab === "selfie"
+                ? "Search by Reference Selfie — Extracts a 512-d ArcFace embedding and ranks matching photos via pgvector."
+                : "Natural-Language Visual Search (CLIP) — Describe a scene, outfit, or setting to search across indexed photo embeddings."
+            }
+          />
+        </div>
+
+        <AnimatePresence mode="wait" initial={false}>
+          {activeTab === "selfie" ? (
+            <motion.div
+              key="tab-selfie"
+              role="tabpanel"
+              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+              transition={{ duration: 0.18, ease }}
+              className="space-y-4"
+            >
+              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+                Upload a clear photo of the person you&apos;re looking for, or snap one with your camera.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <FileButton
+                  label="Upload Selfie"
+                  accept="image/*"
+                  onChange={handleSelfieUpload}
+                  disabled={loading}
+                  fileName={lastSelfieFile?.name ?? null}
+                  onClear={() => setLastSelfieFile(null)}
+                />
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={() => (cameraOpen ? stopCamera() : startCamera())}
+                  disabled={loading}
+                  icon={<Camera className="h-4 w-4 text-blue-500" />}
+                >
+                  {cameraOpen ? "Close Camera" : "Use Webcam"}
+                </Button>
+              </div>
+
+              <div className="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                    Match strictness
+                  </span>
+                  <InfoTooltip text="Min Similarity threshold for matching faces" />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="inline-flex rounded-xl bg-zinc-200/70 dark:bg-zinc-900 p-1 border border-zinc-200 dark:border-white/10">
+                    {STRICTNESS_PRESETS.map((preset) => {
+                      const active = activePreset === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            setMinSimilarity(preset.value);
+                            if (lastSelfieFile) void runSelfieSearch(lastSelfieFile, preset.value);
+                          }}
+                          className={`relative rounded-lg px-3 min-h-[34px] text-xs font-medium transition-colors cursor-pointer z-10 ${
+                            active
+                              ? "text-white"
+                              : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
+                          }`}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="ai-strictness-pill"
+                              transition={spring}
+                              className="absolute inset-0 -z-10 rounded-lg bg-blue-600 shadow-sm"
+                            />
+                          )}
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <RangeSlider
+                    min={0.25}
+                    max={0.85}
+                    step={0.05}
+                    value={minSimilarity}
+                    ariaLabel="Match strictness"
+                    onChange={(next) => {
+                      setMinSimilarity(next);
+                      if (lastSelfieFile) void runSelfieSearch(lastSelfieFile, next);
+                    }}
+                    className="w-48"
+                  />
+                </div>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div
+              key="tab-describe"
+              role="tabpanel"
+              initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+              transition={{ duration: 0.18, ease }}
+              className="space-y-4"
+            >
+              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400">
+                Describe a scene, outfit, or setting to search across your prepared photos.
+              </p>
+
+              <form onSubmit={handleNlSearch} className="flex flex-col sm:flex-row gap-2.5">
+                <div className="relative flex-1 flex items-center">
+                  <Sparkles
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3.5 h-4 w-4 text-amber-500"
+                  />
+                  <input
+                    type="text"
+                    value={nlQuery}
+                    onChange={(e) => setNlQuery(e.target.value)}
+                    placeholder='Try "birthday cake", "group photo outdoors"...'
+                    className="w-full min-h-[48px] rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white/85 dark:bg-zinc-950/85 pl-10 pr-4 text-sm focus:border-blue-500 focus:outline-none"
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="lg"
+                  loading={loading}
+                  disabled={!nlQuery.trim()}
+                  icon={<Search className="h-4 w-4" />}
+                >
+                  Search
+                </Button>
+              </form>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-zinc-500 dark:text-zinc-400">Try:</span>
+                {EXAMPLE_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    onClick={() => setNlQuery(prompt)}
+                    className="glass-card rounded-full px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-white/90 dark:hover:bg-white/10 transition-colors cursor-pointer"
+                  >
+                    &ldquo;{prompt}&rdquo;
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </Card>
+
+      {/* Webcam Modal (matches Selfie page) */}
+      <AnimatePresence>
+        {cameraOpen && (
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Webcam selfie capture"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-md p-4"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={spring}
+              className="w-full max-w-lg rounded-3xl border border-white/15 bg-zinc-950 overflow-hidden shadow-2xl"
+            >
+              <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+                <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                  <Camera className="h-4 w-4 text-blue-400" />
+                  <span>Position your face inside the oval</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={stopCamera}
+                  aria-label="Close camera"
+                  className="flex h-10 w-10 items-center justify-center rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <div className="relative aspect-[4/3] bg-black overflow-hidden">
+                <video
+                  ref={videoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="h-full w-full object-cover -scale-x-100"
+                />
+                <svg
+                  viewBox="0 0 400 300"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full"
+                >
+                  <defs>
+                    <mask id="ai-face-oval-mask">
+                      <rect width="400" height="300" fill="white" />
+                      <ellipse cx="200" cy="145" rx="76" ry="98" fill="black" />
+                    </mask>
+                  </defs>
+                  <rect
+                    width="400"
+                    height="300"
+                    fill="rgba(9, 9, 11, 0.45)"
+                    mask="url(#ai-face-oval-mask)"
+                  />
+                  <ellipse
+                    cx="200"
+                    cy="145"
+                    rx="76"
+                    ry="98"
+                    fill="none"
+                    stroke="rgba(59, 130, 246, 0.85)"
+                    strokeWidth="2.5"
+                    strokeDasharray="8 6"
+                  />
+                </svg>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 p-4 bg-zinc-900/90 border-t border-white/10">
+                <Button variant="ghost" size="sm" onClick={stopCamera}>
+                  Cancel
+                </Button>
                 <Button
                   variant="primary"
-                  size="sm"
+                  size="md"
                   onClick={captureAndSearch}
                   disabled={loading}
                   icon={<Camera className="h-4 w-4" />}
@@ -395,64 +665,15 @@ export default function AISearchPage() {
                   Capture &amp; Search
                 </Button>
               </div>
-            </div>
-          )}
-
-          <div className="mt-4 flex items-center justify-between gap-3 text-xs text-zinc-500 dark:text-zinc-400">
-            <span className="tabular-nums">
-              Min Similarity: {Math.round(minSimilarity * 100)}%
-            </span>
-            <input
-              type="range"
-              min={0.3}
-              max={0.85}
-              step={0.05}
-              value={minSimilarity}
-              onChange={(e) => {
-                const next = parseFloat(e.target.value);
-                setMinSimilarity(next);
-                if (lastSelfieFile) void runSelfieSearch(lastSelfieFile, next);
-              }}
-              className="w-40 accent-blue-600 cursor-pointer"
-            />
-          </div>
-        </Card>
-
-        <Card variant="glass" className="p-6 flex flex-col justify-between">
-          <div>
-            <h2 className="font-semibold flex items-center gap-2 mb-2 text-sm sm:text-base">
-              <Sparkles className="h-4 w-4 text-amber-500" /> Natural-Language Visual Search (CLIP)
-            </h2>
-            <p className="text-xs text-zinc-500 dark:text-zinc-400 mb-4">
-              Describe a scene, outfit, or setting to search across indexed photo embeddings.
-            </p>
-          </div>
-          <form onSubmit={handleNlSearch} className="flex gap-2">
-            <input
-              type="text"
-              value={nlQuery}
-              onChange={(e) => setNlQuery(e.target.value)}
-              placeholder='e.g. "wearing a black shirt at the beach"'
-              className="flex-1 min-h-[44px] rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white/80 dark:bg-zinc-950/80 px-3.5 text-sm focus:border-amber-500 focus:outline-none"
-            />
-            <Button
-              type="submit"
-              disabled={loading || !nlQuery.trim()}
-              className="bg-amber-600 hover:bg-amber-500 text-white shadow-sm shadow-amber-600/20"
-            >
-              Search
-            </Button>
-          </form>
-        </Card>
-      </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {loading && (
         <div className="mb-8 grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div
-              key={i}
-              className="rounded-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-900/50"
-            >
+            <div key={i} className="glass-card rounded-2xl overflow-hidden">
               <Skeleton className="aspect-square w-full rounded-none" />
               <div className="p-3 flex items-center justify-between gap-2">
                 <Skeleton className="h-3 w-24 rounded-md" />
@@ -467,7 +688,7 @@ export default function AISearchPage() {
         <div className="mb-8">
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-semibold tabular-nums">
-              Visual Search Matches ({nlResults.length})
+              Description Matches ({nlResults.length})
             </h3>
           </div>
           <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
@@ -519,8 +740,8 @@ export default function AISearchPage() {
         nlResults.length === 0 && (
           <EmptyState
             illustration="/assets/empty/empty-no-folder.webp"
-            title="Search by selfie or natural language"
-            description="Upload a selfie or index visual embeddings and search with any descriptive phrase."
+            title="Ready when you are"
+            description="Upload a selfie or describe a moment above to find matching photos."
           />
         )
       )}

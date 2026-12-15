@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Sparkles, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
 import { PersonItem, api, faceCropUrl } from "@/lib/api";
 
 export default function FacesPage() {
@@ -58,13 +58,15 @@ export default function FacesPage() {
       title="Face Discovery Gallery"
       subtitle="Cluster detected faces with HDBSCAN and identify people"
       actions={
-        <button
+        <Button
+          variant="primary"
+          size="sm"
+          loading={clustering}
           onClick={runClustering}
-          disabled={clustering}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+          icon={<Sparkles className="h-4 w-4" />}
         >
-          <Sparkles className="h-4 w-4" /> {clustering ? "Clustering..." : "Run Face Clustering"}
-        </button>
+          {clustering ? "Clustering..." : "Run Face Clustering"}
+        </Button>
       }
     >
       {error && <div className="mb-4"><ErrorBanner message={error} /></div>}
@@ -84,7 +86,18 @@ export default function FacesPage() {
       ) : persons.length === 0 ? (
         <EmptyState
           title="No face clusters yet"
-          description="Scan an album with face detection enabled, then click Run Face Clustering."
+          description="Scan an album with face detection enabled, then cluster faces to group people."
+          action={
+            <Button
+              variant="primary"
+              size="md"
+              loading={clustering}
+              onClick={runClustering}
+              icon={<Sparkles className="h-4 w-4" />}
+            >
+              Run Face Clustering
+            </Button>
+          }
         />
       ) : (
         <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">

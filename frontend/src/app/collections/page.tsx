@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { Layers, Link as LinkIcon } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
 import { CollectionItem, api } from "@/lib/api";
 
 export default function CollectionsPage() {
@@ -35,7 +36,14 @@ export default function CollectionsPage() {
         <EmptyState
           illustration="/assets/empty/empty-gallery.webp"
           title="No collections yet"
-          description="Select photos in the Results Gallery and click Save Collection."
+          description="Select photos in the gallery and save them into a collection."
+          action={
+            <Link href="/results">
+              <Button variant="primary" size="md">
+                Browse Gallery
+              </Button>
+            </Link>
+          }
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

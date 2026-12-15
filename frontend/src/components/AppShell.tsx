@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import { useTheme } from "./ThemeProvider";
+import { PageHeader } from "./ui";
 import { ease, spring } from "@/lib/motion";
 
 const CORE_TABS = [
@@ -64,11 +65,13 @@ const MORE_GROUPS = [
 export function AppShell({
   title,
   subtitle,
+  eyebrow,
   actions,
   children,
 }: {
   title: string;
   subtitle?: string;
+  eyebrow?: string;
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -76,8 +79,24 @@ export function AppShell({
   const { theme, toggleTheme } = useTheme();
   const [moreOpenForPath, setMoreOpenForPath] = useState<string | null>(null);
   const [sheetOpenForPath, setSheetOpenForPath] = useState<string | null>(null);
+  const [scrolled, setScrolled] = useState(false);
   const moreContainerRef = useRef<HTMLDivElement | null>(null);
   const moreTriggerRef = useRef<HTMLButtonElement | null>(null);
+
+  const resolvedEyebrow =
+    eyebrow ??
+    (pathname.startsWith("/search")
+      ? "AI Search"
+      : ["/connections", "/scans", "/dashboard", "/settings"].includes(pathname)
+      ? "Workspace"
+      : "Photo Library");
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 8);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const moreOpen = moreOpenForPath === pathname;
   const sheetOpen = sheetOpenForPath === pathname;
@@ -128,7 +147,11 @@ export function AppShell({
 
   return (
     <div className="min-h-screen flex flex-col bg-transparent text-zinc-900 dark:text-zinc-100">
-      <header className="sticky top-0 z-30 border-b border-zinc-200/80 dark:border-white/10 bg-white/75 dark:bg-white/5 backdrop-blur-xl pt-safe">
+      <header
+        className={`sticky top-0 z-30 border-b border-zinc-200/80 dark:border-white/10 bg-white/75 dark:bg-white/5 backdrop-blur-xl pt-safe transition-shadow duration-200 ${
+          scrolled ? "shadow-md shadow-black/5 dark:shadow-black/35" : ""
+        }`}
+      >
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-6">
             <Link
@@ -283,18 +306,13 @@ export function AppShell({
         </div>
       </header>
 
-      <main className="flex-1 bg-transparent max-w-6xl w-full mx-auto px-4 sm:px-6 pt-6 pb-28 md:pb-10">
-        <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
-          <div className="min-w-0">
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight">{title}</h1>
-            {subtitle && (
-              <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
-                {subtitle}
-              </p>
-            )}
-          </div>
-          {actions && <div className="flex items-center gap-2 shrink-0 flex-wrap">{actions}</div>}
-        </div>
+      <main className="flex-1 bg-transparent max-w-6xl w-full mx-auto px-4 sm:px-6 pt-10 sm:pt-12 pb-28 md:pb-12">
+        <PageHeader
+          eyebrow={resolvedEyebrow}
+          title={title}
+          subtitle={subtitle}
+          actions={actions}
+        />
         {children}
       </main>
 

@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { RefreshCw } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
 import { JobItem, api } from "@/lib/api";
 
 export default function ScansPage() {
@@ -38,12 +39,14 @@ export default function ScansPage() {
       title="Scanning Progress"
       subtitle="Track ingestion, AI face detection, and export job history"
       actions={
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={load}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          icon={<RefreshCw className="h-4 w-4" />}
         >
-          <RefreshCw className="h-4 w-4" /> Refresh
-        </button>
+          Refresh
+        </Button>
       }
     >
       {error && <ErrorBanner message={error} />}
@@ -52,7 +55,14 @@ export default function ScansPage() {
       ) : jobs.length === 0 ? (
         <EmptyState
           title="No scan jobs recorded"
-          description="Start scanning a local or Google Drive album to monitor real-time progress here."
+          description="Start scanning a local or cloud album to monitor real-time progress here."
+          action={
+            <Link href="/albums">
+              <Button variant="primary" size="md">
+                Scan a folder
+              </Button>
+            </Link>
+          }
         />
       ) : (
         <div className="space-y-4">

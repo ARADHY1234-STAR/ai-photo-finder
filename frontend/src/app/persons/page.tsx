@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { Edit2, Trash2, Users } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
 import { PersonItem, api, faceCropUrl } from "@/lib/api";
 
 export default function PersonsPage() {
@@ -72,7 +73,17 @@ export default function PersonsPage() {
       {loading ? (
         <Skeleton />
       ) : filtered.length === 0 ? (
-        <EmptyState title="No people found" description="Try changing the filter or clustering faces first." />
+        <EmptyState
+          title="No people found"
+          description="Try changing the filter or clustering faces first."
+          action={
+            <Link href="/faces">
+              <Button variant="primary" size="md">
+                Open Face Discovery
+              </Button>
+            </Link>
+          }
+        />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((p) => (

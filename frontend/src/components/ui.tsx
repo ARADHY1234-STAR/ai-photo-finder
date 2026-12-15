@@ -1,15 +1,18 @@
 "use client";
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Image as ImageIcon,
   Info,
   Loader2,
   RotateCcw,
+  Upload,
   X,
 } from "lucide-react";
 import { spring } from "@/lib/motion";
@@ -17,21 +20,19 @@ import { spring } from "@/lib/motion";
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
   className?: string;
-  variant?: "default" | "glass" | "interactive";
+  variant?: "glass" | "interactive" | "default";
 }
 
 export function Card({
   children,
   className = "",
-  variant = "default",
+  variant = "glass",
   ...rest
 }: CardProps) {
   const variantStyles = {
-    default:
-      "rounded-xl border border-zinc-200 dark:border-white/10 bg-white/80 dark:bg-white/5 backdrop-blur-xl shadow-sm",
-    glass: "rounded-2xl glass",
-    interactive:
-      "rounded-2xl border border-zinc-200 dark:border-white/10 bg-white/80 dark:bg-white/5 backdrop-blur-xl shadow-sm transition-[transform,border-color,box-shadow] duration-200 ease-[var(--ease-out-expo)] hover:-translate-y-0.5 hover:border-zinc-300 dark:hover:border-white/20 hover:shadow-md",
+    default: "rounded-2xl glass-card",
+    glass: "rounded-2xl glass-card",
+    interactive: "rounded-2xl glass-card glass-card-interactive",
   }[variant];
 
   return (
@@ -61,15 +62,15 @@ export function Button({
 }: ButtonProps) {
   const variantStyles = {
     primary:
-      "bg-blue-600 text-white hover:bg-blue-500 shadow-sm shadow-blue-600/20 disabled:hover:bg-blue-600",
+      "bg-gradient-to-b from-blue-500 to-indigo-600 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_8px_20px_-6px_rgb(59_130_246/0.55)] hover:from-blue-400 hover:to-indigo-500 hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.32),0_10px_26px_-4px_rgb(59_130_246/0.65)] disabled:from-blue-600/80 disabled:to-indigo-700/80 disabled:text-white/85 disabled:shadow-none",
     emerald:
-      "bg-emerald-600 text-white hover:bg-emerald-500 shadow-sm shadow-emerald-600/20 disabled:hover:bg-emerald-600",
+      "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_8px_20px_-6px_rgb(16_185_129/0.5)] hover:from-emerald-400 hover:to-emerald-500 hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.32),0_10px_24px_-4px_rgb(16_185_129/0.6)] disabled:from-emerald-600/80 disabled:to-emerald-700/80 disabled:text-white/85 disabled:shadow-none",
     secondary:
-      "border border-zinc-300 dark:border-zinc-700 bg-white/80 dark:bg-zinc-900/80 text-zinc-900 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800",
+      "glass-card text-zinc-900 dark:text-zinc-100 hover:bg-white/90 dark:hover:bg-white/[0.09] hover:shadow-md disabled:text-zinc-500 dark:disabled:text-zinc-400 disabled:shadow-none",
     ghost:
-      "text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/70",
+      "text-zinc-700 dark:text-zinc-300 hover:bg-zinc-900/5 dark:hover:bg-white/[0.06] disabled:text-zinc-400 dark:disabled:text-zinc-500",
     danger:
-      "border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20",
+      "border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 disabled:shadow-none",
   }[variant];
 
   const sizeStyles = {
@@ -84,7 +85,7 @@ export function Button({
     <button
       type={type}
       disabled={isDisabled}
-      className={`relative inline-flex items-center justify-center font-medium transition-[transform,background-color,border-color,opacity,box-shadow] duration-150 active:scale-[.97] disabled:opacity-50 disabled:pointer-events-none cursor-pointer ${variantStyles} ${sizeStyles} ${className}`}
+      className={`relative inline-flex items-center justify-center font-medium transition-[transform,background-color,border-color,opacity,box-shadow] duration-150 active:scale-[.97] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100 cursor-pointer ${variantStyles} ${sizeStyles} ${className}`}
       {...rest}
     >
       <span
@@ -169,7 +170,7 @@ export function Illustration({
     return (
       <div
         aria-label={alt}
-        className={`flex items-center justify-center rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-gradient-to-br from-blue-600/20 via-zinc-900/10 to-emerald-500/20 text-blue-500 dark:text-blue-400 ${className}`}
+        className={`flex items-center justify-center text-blue-500 dark:text-blue-400 ${className}`}
       >
         {fallbackIcon ?? <ImageIcon className="h-7 w-7 opacity-80" />}
       </div>
@@ -186,7 +187,7 @@ export function Illustration({
           priority={priority}
           sizes={sizes}
           onError={() => setFailed(true)}
-          className={imgClassName}
+          className={`art-fade ${imgClassName}`}
         />
       ) : (
         <Image
@@ -197,7 +198,7 @@ export function Illustration({
           priority={priority}
           sizes={sizes}
           onError={() => setFailed(true)}
-          className={`h-full w-full ${imgClassName}`}
+          className={`h-full w-full art-fade ${imgClassName}`}
         />
       )}
     </div>
@@ -223,24 +224,384 @@ export function EmptyState({
 }) {
   return (
     <div
-      className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300 dark:border-white/10 bg-white/50 dark:bg-white/[0.03] backdrop-blur-xl p-8 sm:p-10 text-center ${className}`}
+      className={`glass-card flex flex-col items-center justify-center rounded-2xl min-h-[50dvh] p-8 sm:p-12 text-center ${className}`}
     >
       {illustration && (
         <Illustration
           src={illustration}
           alt={illustrationAlt || title}
-          width={240}
-          height={135}
-          className="mb-4 h-24 w-40 rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 shadow-sm dark:bg-none dark:ring-0 dark:shadow-none"
-          imgClassName="object-cover dark:mix-blend-screen"
+          width={220}
+          height={150}
+          className="mb-5 w-[220px] h-[150px]"
+          imgClassName="object-contain"
           fallbackIcon={fallbackIcon}
         />
       )}
-      <h3 className="text-base font-semibold tracking-tight">{title}</h3>
+      <h3 className="text-lg font-semibold tracking-tight">{title}</h3>
       <p className="mt-1.5 max-w-md text-sm text-zinc-500 dark:text-zinc-400">
         {description}
       </p>
-      {action && <div className="mt-5">{action}</div>}
+      {action && <div className="mt-6">{action}</div>}
+    </div>
+  );
+}
+
+export function PageHeader({
+  eyebrow,
+  title,
+  subtitle,
+  actions,
+  className = "",
+}: {
+  eyebrow?: string;
+  title: string;
+  subtitle?: string;
+  actions?: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`flex flex-wrap items-end justify-between gap-4 mb-8 ${className}`}>
+      <div className="min-w-0 space-y-1.5">
+        {eyebrow && (
+          <span className="inline-flex items-center rounded-full border border-blue-500/25 bg-blue-500/10 px-2.5 py-0.5 text-[11px] font-medium text-blue-600 dark:text-blue-400">
+            {eyebrow}
+          </span>
+        )}
+        <h1 className="text-[28px] sm:text-[32px] font-semibold tracking-tight leading-tight">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="text-sm text-zinc-500 dark:text-zinc-400 max-w-2xl">
+            {subtitle}
+          </p>
+        )}
+      </div>
+      {actions && (
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">{actions}</div>
+      )}
+    </div>
+  );
+}
+
+export function InfoTooltip({
+  text,
+  className = "",
+}: {
+  text: string;
+  className?: string;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <span
+      className={`relative inline-flex items-center ${className}`}
+      onMouseEnter={() => setOpen(true)}
+      onMouseLeave={() => setOpen(false)}
+    >
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        onBlur={() => setOpen(false)}
+        aria-label={text}
+        title={text}
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 hover:bg-zinc-900/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
+      >
+        <Info className="h-3.5 w-3.5" />
+      </button>
+      {open && (
+        <span
+          role="tooltip"
+          className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 rounded-xl border border-zinc-200 dark:border-white/15 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl px-3 py-2 text-[11px] font-normal leading-relaxed text-zinc-700 dark:text-zinc-200 shadow-xl z-40"
+        >
+          {text}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export interface FileButtonProps {
+  label?: string;
+  accept?: string;
+  multiple?: boolean;
+  capture?: "user" | "environment";
+  disabled?: boolean;
+  fileName?: string | null;
+  onChange?: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onClear?: () => void;
+  icon?: React.ReactNode;
+  size?: "sm" | "md" | "lg";
+  className?: string;
+}
+
+export function FileButton({
+  label = "Choose file",
+  accept,
+  multiple,
+  capture,
+  disabled,
+  fileName,
+  onChange,
+  onClear,
+  icon,
+  size = "md",
+  className = "",
+}: FileButtonProps) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const [internalName, setInternalName] = useState<string | null>(null);
+
+  const displayedName = fileName !== undefined ? fileName : internalName;
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (files && files.length > 0) {
+      setInternalName(
+        files.length > 1 ? `${files.length} files selected` : files[0].name
+      );
+    } else {
+      setInternalName(null);
+    }
+    onChange?.(e);
+  };
+
+  const handleClear = () => {
+    if (inputRef.current) {
+      inputRef.current.value = "";
+    }
+    setInternalName(null);
+    onClear?.();
+  };
+
+  return (
+    <div className={`inline-flex flex-wrap items-center gap-2 ${className}`}>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={accept}
+        multiple={multiple}
+        capture={capture}
+        disabled={disabled}
+        onChange={handleChange}
+        className="sr-only"
+      />
+      <Button
+        type="button"
+        variant="secondary"
+        size={size}
+        disabled={disabled}
+        onClick={() => inputRef.current?.click()}
+        icon={icon ?? <Upload className="h-4 w-4 text-blue-500" />}
+      >
+        {label}
+      </Button>
+      {displayedName && (
+        <span className="inline-flex items-center gap-1.5 rounded-full glass-card px-3 py-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-200 max-w-[200px]">
+          <span className="truncate">{displayedName}</span>
+          <button
+            type="button"
+            onClick={handleClear}
+            aria-label="Remove selected file"
+            className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-900/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+export interface CheckboxProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: React.ReactNode;
+  disabled?: boolean;
+  className?: string;
+}
+
+export function Checkbox({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+  className = "",
+}: CheckboxProps) {
+  const id = useId();
+
+  return (
+    <label
+      htmlFor={id}
+      className={`inline-flex items-center gap-2.5 min-h-[44px] select-none ${
+        disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+      } ${className}`}
+    >
+      <input
+        id={id}
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="sr-only peer"
+      />
+      <span
+        aria-hidden="true"
+        className={`relative flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-blue-500 peer-focus-visible:outline-offset-2 ${
+          checked
+            ? "border-emerald-500 bg-gradient-to-b from-emerald-500 to-emerald-600 text-white shadow-sm shadow-emerald-500/30"
+            : "border-zinc-300 dark:border-white/20 bg-white/70 dark:bg-white/5"
+        }`}
+      >
+        <motion.span
+          initial={false}
+          animate={{ scale: checked ? 1 : 0.4, opacity: checked ? 1 : 0 }}
+          transition={spring}
+          className="inline-flex items-center justify-center"
+        >
+          <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+        </motion.span>
+      </span>
+      <span className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+        {label}
+      </span>
+    </label>
+  );
+}
+
+export interface SwitchProps {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  label: React.ReactNode;
+  disabled?: boolean;
+  className?: string;
+}
+
+export function Switch({
+  checked,
+  onChange,
+  label,
+  disabled = false,
+  className = "",
+}: SwitchProps) {
+  const id = useId();
+
+  return (
+    <label
+      htmlFor={id}
+      className={`inline-flex items-center gap-2.5 min-h-[44px] select-none ${
+        disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+      } ${className}`}
+    >
+      <input
+        id={id}
+        type="checkbox"
+        role="switch"
+        aria-checked={checked}
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="sr-only peer"
+      />
+      <span
+        aria-hidden="true"
+        className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-blue-500 peer-focus-visible:outline-offset-2 ${
+          checked
+            ? "border-emerald-500 bg-gradient-to-r from-emerald-500 to-emerald-600 shadow-sm shadow-emerald-500/30"
+            : "border-zinc-300 dark:border-white/20 bg-zinc-200/80 dark:bg-white/10"
+        }`}
+      >
+        <motion.span
+          initial={false}
+          animate={{ x: checked ? 22 : 3 }}
+          transition={spring}
+          className="h-4 w-4 rounded-full bg-white shadow-sm"
+        />
+      </span>
+      <span className="text-xs sm:text-sm text-zinc-700 dark:text-zinc-300">
+        {label}
+      </span>
+    </label>
+  );
+}
+
+export interface RangeSliderProps {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (value: number) => void;
+  ariaLabel?: string;
+  formatValue?: (value: number) => string;
+  className?: string;
+}
+
+export function RangeSlider({
+  value,
+  min,
+  max,
+  step = 0.05,
+  onChange,
+  ariaLabel,
+  formatValue,
+  className = "",
+}: RangeSliderProps) {
+  const pct =
+    max > min ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0;
+  const display = formatValue ? formatValue(value) : `${Math.round(value * 100)}%`;
+
+  return (
+    <div className={`relative flex items-center gap-3 ${className}`}>
+      <div className="relative flex-1 h-7 flex items-center">
+        <div className="h-2 w-full rounded-full bg-zinc-200 dark:bg-white/10 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-500"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 h-5 w-5 rounded-full bg-white border-2 border-blue-500 shadow-[0_0_12px_rgba(59,130,246,0.55)]"
+          style={{ left: `${pct}%` }}
+        />
+        <input
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          aria-label={ariaLabel}
+          onChange={(e) => onChange(parseFloat(e.target.value))}
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+        />
+      </div>
+      <span className="inline-flex items-center justify-center rounded-full glass-card px-2.5 py-0.5 text-xs font-semibold tabular-nums text-zinc-800 dark:text-zinc-100 min-w-[48px]">
+        {display}
+      </span>
+    </div>
+  );
+}
+
+export interface SelectProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
+  wrapperClassName?: string;
+}
+
+export function Select({
+  children,
+  className = "",
+  wrapperClassName = "",
+  ...rest
+}: SelectProps) {
+  return (
+    <div className={`relative inline-flex items-center ${wrapperClassName}`}>
+      <select
+        className={`appearance-none glass-card min-h-[44px] sm:min-h-[40px] rounded-xl pl-3.5 pr-9 py-2 text-xs sm:text-sm font-medium text-zinc-800 dark:text-zinc-100 focus:outline-none cursor-pointer [&>option]:bg-white dark:[&>option]:bg-zinc-900 ${className}`}
+        {...rest}
+      >
+        {children}
+      </select>
+      <ChevronDown
+        aria-hidden="true"
+        className="pointer-events-none absolute right-3 h-4 w-4 text-zinc-500 dark:text-zinc-400"
+      />
     </div>
   );
 }

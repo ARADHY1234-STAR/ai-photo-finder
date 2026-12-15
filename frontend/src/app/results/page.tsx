@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, CheckCircle2, Copy, ExternalLink } from "lucide-react";
+import Link from "next/link";
+import { Check, CheckCircle2, Copy, ExternalLink, FolderOpen, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Lightbox, type LightboxPhoto } from "@/components/Lightbox";
 import { PhotoTile } from "@/components/PhotoTile";
@@ -29,6 +30,7 @@ export default function ResultsGalleryPage() {
   const [driveShareUrl, setDriveShareUrl] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [density, setDensity] = useState<"S" | "M" | "L">("M");
 
   useEffect(() => {
     api
@@ -160,27 +162,56 @@ export default function ResultsGalleryPage() {
     [photos]
   );
 
+  const gridColsClass = {
+    S: "grid-cols-3 sm:grid-cols-4 md:grid-cols-6",
+    M: "grid-cols-2 sm:grid-cols-3 md:grid-cols-4",
+    L: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3",
+  }[density];
+
   return (
     <AppShell
+      eyebrow="Photo Library"
       title="All Indexed Photos"
-      subtitle="Shows all scanned/uploaded photos in your session (for matched-only results, use Find by Selfie or AI Search)"
+      subtitle="Browse every scanned or uploaded photo in your session"
       actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() =>
-              setSelected(
-                selected.size === photos.length ? new Set() : new Set(allPhotoIds)
-              )
-            }
-            disabled={photos.length === 0}
-          >
-            {selected.size === photos.length && photos.length > 0
-              ? "Clear Selection"
-              : "Select All"}
-          </Button>
-        </div>
+        photos.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="Grid density"
+              className="inline-flex rounded-xl bg-zinc-200/70 dark:bg-zinc-900 p-1 border border-zinc-200 dark:border-white/10"
+            >
+              {(["S", "M", "L"] as const).map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={() => setDensity(size)}
+                  aria-pressed={density === size}
+                  className={`rounded-lg px-2.5 min-h-[32px] text-xs font-medium transition-colors cursor-pointer ${
+                    density === size
+                      ? "bg-blue-600 text-white shadow-sm"
+                      : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
+                  }`}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                setSelected(
+                  selected.size === photos.length ? new Set() : new Set(allPhotoIds)
+                )
+              }
+            >
+              {selected.size === photos.length
+                ? "Clear Selection"
+                : "Select All"}
+            </Button>
+          </div>
+        ) : undefined
       }
     >
       {error && (
@@ -258,10 +289,25 @@ export default function ResultsGalleryPage() {
         <EmptyState
           illustration="/assets/empty/empty-gallery.webp"
           title="No photos indexed yet"
-          description="Scan a local folder or Google Drive folder first."
+          description="Scan a folder first or search with AI to see your photos here."
+          className="min-h-[60dvh]"
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Link href="/search/selfie">
+                <Button variant="primary" size="md" icon={<FolderOpen className="h-4 w-4" />}>
+                  Scan a folder
+                </Button>
+              </Link>
+              <Link href="/search/ai">
+                <Button variant="secondary" size="md" icon={<Sparkles className="h-4 w-4 text-amber-500" />}>
+                  Try AI search
+                </Button>
+              </Link>
+            </div>
+          }
         />
       ) : (
-        <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
+        <div className={`grid gap-4 ${gridColsClass}`}>
           {photos.map((p, idx) => {
             const id = p.id || p.photo_id || "";
             return (

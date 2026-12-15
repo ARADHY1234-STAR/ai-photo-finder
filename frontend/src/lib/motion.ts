@@ -28,3 +28,8 @@ export const spring: Transition = {
   stiffness: 400,
   damping: 30,
 };
+
+export const viewportOnce = {
+  once: true,
+  amount: 0.15,
+} as const;

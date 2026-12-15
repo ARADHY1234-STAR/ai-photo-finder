@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Cloud, RefreshCw, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
 import { CloudConnection, api } from "@/lib/api";
 
 export default function ConnectionsPage() {
@@ -56,18 +56,20 @@ export default function ConnectionsPage() {
       title="Cloud Connections"
       subtitle="Manage encrypted OAuth 2.0 connections to Google Drive and OneDrive"
       actions={
-        <button
+        <Button
+          variant="secondary"
+          size="sm"
           onClick={load}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 px-3 py-2 text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          icon={<RefreshCw className="h-4 w-4" />}
         >
-          <RefreshCw className="h-4 w-4" /> Refresh
-        </button>
+          Refresh
+        </Button>
       }
     >
       {error && <ErrorBanner message={error} />}
 
       <div className="grid gap-4 sm:grid-cols-2 mb-8">
-        <Card className="p-6 flex items-center justify-between">
+        <Card className="p-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
               <Cloud className="h-5 w-5 text-blue-500" />
@@ -77,15 +79,12 @@ export default function ConnectionsPage() {
               <p className="text-xs text-zinc-500">OAuth 2.0 · Read &amp; Export</p>
             </div>
           </div>
-          <button
-            onClick={connectGoogle}
-            className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500"
-          >
+          <Button variant="primary" size="sm" onClick={connectGoogle}>
             Connect
-          </button>
+          </Button>
         </Card>
 
-        <Card className="p-6 flex items-center justify-between">
+        <Card className="p-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="h-10 w-10 rounded-xl bg-sky-500/10 flex items-center justify-center">
               <Cloud className="h-5 w-5 text-sky-500" />
@@ -95,12 +94,9 @@ export default function ConnectionsPage() {
               <p className="text-xs text-zinc-500">Entra ID OAuth 2.0 · Read &amp; Export</p>
             </div>
           </div>
-          <button
-            onClick={connectMicrosoft}
-            className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500"
-          >
+          <Button variant="primary" size="sm" onClick={connectMicrosoft}>
             Connect
-          </button>
+          </Button>
         </Card>
       </div>
 
@@ -110,7 +106,12 @@ export default function ConnectionsPage() {
       ) : connections.length === 0 ? (
         <EmptyState
           title="No cloud accounts connected"
-          description="Connect your Google Drive account above to browse folders and scan cloud albums."
+          description="Connect your Google Drive account to browse folders and scan cloud albums."
+          action={
+            <Button variant="primary" size="md" onClick={connectGoogle} icon={<Cloud className="h-4 w-4" />}>
+              Connect Google Drive
+            </Button>
+          }
         />
       ) : (
         <div className="space-y-3">

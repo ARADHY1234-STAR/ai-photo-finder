@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState, ErrorBanner } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorBanner, Select } from "@/components/ui";
 import { PersonItem, PhotoItem, api, thumbnailUrl } from "@/lib/api";
 
 type Role = "ignore" | "and" | "or" | "not";
@@ -61,24 +61,25 @@ export default function MultiPersonSearchPage() {
       <Card className="p-5 mb-6">
         <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
           <div className="text-sm font-semibold">Boolean Person Builder</div>
-          <div className="flex items-center gap-3">
-            <select
+          <div className="flex flex-wrap items-center gap-3">
+            <Select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-1.5 text-sm"
+              aria-label="Sort photos"
             >
               <option value="date_desc">Newest First</option>
               <option value="date_asc">Oldest First</option>
               <option value="quality_desc">Best Quality</option>
               <option value="confidence_desc">Highest Confidence</option>
-            </select>
-            <button
+            </Select>
+            <Button
+              variant="primary"
               onClick={runSearch}
-              disabled={searching}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+              loading={searching}
+              icon={<Search className="h-4 w-4" />}
             >
-              <Search className="h-4 w-4" /> {searching ? "Searching..." : "Search Photos"}
-            </button>
+              {searching ? "Searching..." : "Search Photos"}
+            </Button>
           </div>
         </div>
 

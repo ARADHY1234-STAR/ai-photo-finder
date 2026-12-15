@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { ReactLenis } from "lenis/react";
 import {
   ArrowRight,
+  ChevronDown,
   ClipboardPaste,
   Cloud,
   Link2,
@@ -14,7 +16,13 @@ import {
   Sun,
 } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
-import { Button, ErrorBanner, Illustration } from "@/components/ui";
+import { Button, ErrorBanner } from "@/components/ui";
+import { HeroBackdrop } from "@/components/home/HeroBackdrop";
+import { HowItWorksSection } from "@/components/home/HowItWorksSection";
+import { InteractivePreviewSection } from "@/components/home/InteractivePreviewSection";
+import { BentoFeaturesSection } from "@/components/home/BentoFeaturesSection";
+import { FaqSection } from "@/components/home/FaqSection";
+import { StartOptionsSection } from "@/components/home/StartOptionsSection";
 import { api } from "@/lib/api";
 import { ease, fadeUp, stagger } from "@/lib/motion";
 
@@ -35,11 +43,35 @@ function validateDriveInput(value: string): string | null {
 export default function HomePage() {
   const router = useRouter();
   const { theme, toggleTheme } = useTheme();
+  const reducedMotion = useReducedMotion();
   const [publicExpanded, setPublicExpanded] = useState(false);
   const [publicLink, setPublicLink] = useState("");
   const [linkError, setLinkError] = useState<string | null>(null);
   const [loggingIn, setLoggingIn] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [scrolled, setScrolled] = useState(false);
+  const [heroInView, setHeroInView] = useState(true);
+  const heroRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setHeroInView(entries[0]?.isIntersecting ?? true);
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const handleDirectGoogleLogin = async () => {
     setError(null);
@@ -88,53 +120,51 @@ export default function HomePage() {
     router.push(`/search/selfie?public=1&drive=${encodeURIComponent(trimmed)}`);
   };
 
-  const handleSpotlightMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty("--spotlight-x", `${e.clientX - rect.left}px`);
-    e.currentTarget.style.setProperty("--spotlight-y", `${e.clientY - rect.top}px`);
-  };
-
   const liveValidationMsg = publicLink.trim() ? validateDriveInput(publicLink) : null;
 
-  return (
-    <div className="relative min-h-screen overflow-hidden bg-transparent text-zinc-900 dark:text-zinc-100 flex flex-col justify-between">
-      {/* Optional subtle hero texture */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-        <div className="hidden dark:block absolute inset-0 opacity-35">
-          <Illustration
-            src="/assets/home/hero-bg-dark.webp"
-            alt=""
-            fill
-            priority
-            sizes="100vw"
-            className="h-full w-full"
-            imgClassName="object-cover mix-blend-screen"
-          />
-        </div>
-        <div className="dark:hidden absolute inset-0 opacity-20">
-          <Illustration
-            src="/assets/home/hero-bg-light.webp"
-            alt=""
-            fill
-            priority
-            sizes="100vw"
-            className="h-full w-full"
-            imgClassName="object-cover"
-          />
-        </div>
-      </div>
-
-      {/* Header */}
-      <header className="relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 pt-safe">
-        <div className="flex items-center justify-between py-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-blue-600 to-blue-500 flex items-center justify-center font-bold text-sm text-white shadow-sm shadow-blue-600/30">
+  const content = (
+    <div className="relative min-h-screen bg-transparent text-zinc-900 dark:text-zinc-100 flex flex-col">
+      {/* Sticky Navbar: transparent at top -> glass blur on scroll */}
+      <header
+        className={`fixed top-0 inset-x-0 z-40 pt-safe transition-all duration-200 ${
+          scrolled
+            ? "border-b border-zinc-200/80 dark:border-white/10 bg-white/80 dark:bg-zinc-950/75 backdrop-blur-xl shadow-md shadow-black/5 dark:shadow-black/35"
+            : "bg-transparent"
+        }`}
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <Link href="/" className="flex items-center gap-2.5 shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center font-bold text-sm text-white shadow-sm shadow-blue-600/30">
               AI
             </div>
             <span className="font-semibold tracking-tight text-sm sm:text-base">
               AI Photo Finder
             </span>
           </Link>
+
+          <nav
+            aria-label="Landing navigation"
+            className="hidden md:flex items-center gap-6 text-sm font-medium text-zinc-600 dark:text-zinc-300"
+          >
+            <a
+              href="#how-it-works"
+              className="hover:text-zinc-950 dark:hover:text-white transition-colors"
+            >
+              How it works
+            </a>
+            <a
+              href="#features"
+              className="hover:text-zinc-950 dark:hover:text-white transition-colors"
+            >
+              Features
+            </a>
+            <a
+              href="#faq"
+              className="hover:text-zinc-950 dark:hover:text-white transition-colors"
+            >
+              FAQ
+            </a>
+          </nav>
 
           <div className="flex items-center gap-2">
             <button
@@ -151,7 +181,7 @@ export default function HomePage() {
             </button>
             <Link
               href="/search/selfie"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200/80 dark:border-white/15 bg-white/70 dark:bg-white/5 backdrop-blur-md px-3.5 min-h-[40px] text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-white dark:hover:bg-white/10 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-xl glass-card px-3.5 min-h-[40px] text-xs font-medium text-zinc-800 dark:text-zinc-100 hover:bg-white/90 dark:hover:bg-white/10 transition-colors"
             >
               Open Workspace <ArrowRight className="h-3.5 w-3.5" />
             </Link>
@@ -159,250 +189,226 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-12 my-auto">
-        <motion.div
-          variants={stagger}
-          initial="hidden"
-          animate="visible"
-          className="space-y-12"
-        >
-          {/* Two-column Hero */}
-          <div className="grid gap-8 lg:grid-cols-12 items-center">
-            <motion.div variants={fadeUp} className="lg:col-span-7 text-center lg:text-left">
+      {/* HERO (min-h-[100dvh]) with 3D scene background */}
+      <section
+        ref={heroRef}
+        className="relative min-h-[100dvh] flex flex-col justify-center overflow-hidden pt-20 pb-14"
+      >
+        <HeroBackdrop inView={heroInView} />
+
+        <div className="relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 my-auto">
+          <motion.div
+            variants={stagger}
+            initial="hidden"
+            animate="visible"
+            className="max-w-2xl"
+          >
+            <motion.div variants={fadeUp}>
               <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/25 bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-600 dark:text-blue-400 mb-4">
                 <Sparkles className="h-3.5 w-3.5" />
                 <span>Selfie &amp; Group Photo Discovery</span>
               </div>
-
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.08] bg-gradient-to-br from-zinc-950 via-zinc-800 to-zinc-600 dark:from-white dark:via-zinc-100 dark:to-zinc-400 bg-clip-text text-transparent">
-                Find every photo you&apos;re in, in seconds.
-              </h1>
-
-              <p className="mt-4 text-sm sm:text-base text-zinc-600 dark:text-zinc-400 max-w-xl mx-auto lg:mx-0">
-                Sign in with Google Drive or paste any public folder link to match faces and group shots instantly.
-              </p>
             </motion.div>
 
-            <motion.div variants={fadeUp} className="lg:col-span-5">
-              <div className="relative mx-auto max-w-md lg:max-w-none animate-float">
-                <div className="absolute -inset-6 rounded-3xl bg-gradient-to-tr from-blue-600/40 via-transparent to-emerald-500/40 blur-3xl opacity-40" />
-                <Illustration
-                  src="/assets/home/hero-match.webp"
-                  alt="AI selfie matching preview"
-                  width={1024}
-                  height={576}
-                  priority
-                  className="relative aspect-video w-full rounded-3xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 shadow-[0_0_120px_-30px_rgb(37_99_235/0.55)] dark:bg-none dark:ring-0 dark:shadow-none"
-                  imgClassName="object-cover dark:mix-blend-screen"
-                  fallbackIcon={<Sparkles className="h-10 w-10 text-blue-400" />}
-                />
-              </div>
-            </motion.div>
-          </div>
-
-          {error && (
-            <motion.div variants={fadeUp}>
-              <ErrorBanner message={error} onDismiss={() => setError(null)} />
-            </motion.div>
-          )}
-
-          {/* Two Start Cards */}
-          <motion.div variants={fadeUp} className="grid gap-6 md:grid-cols-2">
-            {/* Primary Card: Direct Google Login */}
-            <div
-              onMouseMove={handleSpotlightMove}
-              style={
-                {
-                  "--spotlight-x": "50%",
-                  "--spotlight-y": "50%",
-                } as React.CSSProperties
-              }
-              className="group relative rounded-3xl glass p-6 sm:p-7 flex flex-col justify-between overflow-hidden transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-blue-500/40"
+            <motion.h1
+              variants={fadeUp}
+              className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight leading-[1.06]"
             >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                style={{
-                  background:
-                    "radial-gradient(360px circle at var(--spotlight-x) var(--spotlight-y), rgba(37, 99, 235, 0.14), transparent 70%)",
-                }}
-              />
+              Find every photo you&apos;re in,{" "}
+              <span className="font-serif-accent italic font-normal bg-gradient-to-r from-blue-500 to-emerald-400 bg-clip-text text-transparent">
+                in seconds
+              </span>
+              .
+            </motion.h1>
 
-              <div className="relative z-10">
-                <Illustration
-                  src="/assets/home/card-account.webp"
-                  alt="Google account access"
-                  width={160}
-                  height={96}
-                  className="h-20 w-28 rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 shadow-sm dark:bg-none dark:ring-0 dark:shadow-none mb-5"
-                  imgClassName="object-cover dark:mix-blend-screen"
-                  fallbackIcon={<Cloud className="h-7 w-7 text-blue-400" />}
-                />
-                <h2 className="text-lg font-semibold tracking-tight">
-                  1. Direct Google Login
-                </h2>
-                <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                  Sign in with your Google account to scan private Drive folders and export matched photos directly back to Drive.
-                </p>
-              </div>
+            <motion.p
+              variants={fadeUp}
+              className="mt-4 text-sm sm:text-base text-zinc-600 dark:text-zinc-300 max-w-xl leading-relaxed"
+            >
+              Sign in with Google Drive or paste any public folder link to match faces and group shots instantly.
+            </motion.p>
 
-              <div className="relative z-10 mt-6">
+            {error && (
+              <motion.div variants={fadeUp} className="mt-4">
+                <ErrorBanner message={error} onDismiss={() => setError(null)} />
+              </motion.div>
+            )}
+
+            {/* CTAs directly under subhead */}
+            <motion.div variants={fadeUp} className="mt-6 space-y-3">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <Button
                   variant="primary"
                   size="lg"
                   loading={loggingIn}
                   onClick={handleDirectGoogleLogin}
                   icon={<Cloud className="h-4 w-4" />}
-                  className="w-full"
+                  className="sm:w-auto"
                 >
                   Continue with Google
                   <ArrowRight className="h-4 w-4" />
                 </Button>
-              </div>
-            </div>
 
-            {/* Secondary Card: Use Without Account (expands in place) */}
-            <div
-              onMouseMove={handleSpotlightMove}
-              style={
-                {
-                  "--spotlight-x": "50%",
-                  "--spotlight-y": "50%",
-                } as React.CSSProperties
-              }
-              className="group relative rounded-3xl glass p-6 sm:p-7 flex flex-col justify-between overflow-hidden transition-[transform,border-color] duration-200 hover:-translate-y-0.5 hover:border-emerald-500/40"
-            >
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-                style={{
-                  background:
-                    "radial-gradient(360px circle at var(--spotlight-x) var(--spotlight-y), rgba(16, 185, 129, 0.14), transparent 70%)",
-                }}
-              />
-
-              <div className="relative z-10">
-                <Illustration
-                  src="/assets/home/card-public.webp"
-                  alt="Public Drive link access"
-                  width={160}
-                  height={96}
-                  className="h-20 w-28 rounded-2xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 shadow-sm dark:bg-none dark:ring-0 dark:shadow-none mb-5"
-                  imgClassName="object-cover dark:mix-blend-screen"
-                  fallbackIcon={<Link2 className="h-7 w-7 text-emerald-400" />}
-                />
-                <h2 className="text-lg font-semibold tracking-tight">
-                  2. Use Without Account
-                </h2>
-                <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-                  No login needed. Paste any public Google Drive folder link and search with a selfie or camera snapshot.
-                </p>
+                {!publicExpanded && (
+                  <Button
+                    variant="secondary"
+                    size="lg"
+                    onClick={() => setPublicExpanded(true)}
+                    icon={<Link2 className="h-4 w-4 text-emerald-500" />}
+                    className="sm:w-auto"
+                  >
+                    Try without account
+                  </Button>
+                )}
               </div>
 
-              <div className="relative z-10 mt-6">
-                <AnimatePresence mode="wait" initial={false}>
-                  {!publicExpanded ? (
-                    <motion.div
-                      key="collapsed"
-                      initial={{ opacity: 0, y: 6 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -6 }}
-                      transition={{ duration: 0.18, ease }}
-                    >
-                      <Button
-                        variant="emerald"
-                        size="lg"
-                        onClick={() => setPublicExpanded(true)}
-                        icon={<Link2 className="h-4 w-4" />}
-                        className="w-full"
+              <AnimatePresence initial={false}>
+                {publicExpanded && (
+                  <motion.form
+                    key="hero-public-form"
+                    initial={reducedMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                    transition={{ duration: 0.2, ease }}
+                    onSubmit={handlePublicContinue}
+                    className="glass-card rounded-2xl p-3 sm:p-4 space-y-2.5 max-w-xl"
+                  >
+                    <div className="relative flex items-center">
+                      <input
+                        type="text"
+                        autoFocus
+                        value={publicLink}
+                        onChange={(e) => handlePublicLinkChange(e.target.value)}
+                        placeholder="Paste public Google Drive folder link..."
+                        aria-label="Public Google Drive folder link"
+                        aria-invalid={Boolean(linkError || liveValidationMsg)}
+                        className={`w-full min-h-[44px] rounded-xl border bg-white/90 dark:bg-zinc-950/90 pl-3.5 pr-20 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none ${
+                          linkError || liveValidationMsg
+                            ? "border-rose-500/70 focus:border-rose-500"
+                            : "border-zinc-300 dark:border-zinc-700 focus:border-emerald-500"
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        onClick={handlePasteLink}
+                        className="absolute right-1.5 inline-flex items-center gap-1 rounded-lg px-2.5 min-h-[34px] text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                       >
-                        Use Without Account
+                        <ClipboardPaste className="h-3.5 w-3.5" />
+                        <span>Paste</span>
+                      </button>
+                    </div>
+
+                    {(linkError || liveValidationMsg) && (
+                      <p role="alert" className="text-xs text-rose-500">
+                        {linkError || liveValidationMsg}
+                      </p>
+                    )}
+
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setPublicExpanded(false);
+                          setLinkError(null);
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        variant="emerald"
+                        size="md"
+                        disabled={Boolean(liveValidationMsg)}
+                        className="flex-1"
+                      >
+                        {publicLink.trim() ? "Continue with Public Link" : "Open Public Workspace"}
                         <ArrowRight className="h-4 w-4" />
                       </Button>
-                    </motion.div>
-                  ) : (
-                    <motion.form
-                      key="expanded"
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -8 }}
-                      transition={{ duration: 0.22, ease }}
-                      onSubmit={handlePublicContinue}
-                      className="space-y-3"
-                    >
-                      <div className="relative flex items-center">
-                        <input
-                          type="text"
-                          autoFocus
-                          value={publicLink}
-                          onChange={(e) => handlePublicLinkChange(e.target.value)}
-                          placeholder="Paste public Google Drive folder link..."
-                          aria-label="Public Google Drive folder link"
-                          aria-invalid={Boolean(linkError || liveValidationMsg)}
-                          className={`w-full min-h-[44px] rounded-xl border bg-white/90 dark:bg-zinc-950/90 pl-3.5 pr-20 text-sm text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none ${
-                            linkError || liveValidationMsg
-                              ? "border-rose-500/70 focus:border-rose-500"
-                              : "border-zinc-300 dark:border-zinc-700 focus:border-emerald-500"
-                          }`}
-                        />
-                        <button
-                          type="button"
-                          onClick={handlePasteLink}
-                          className="absolute right-1.5 inline-flex items-center gap-1 rounded-lg px-2.5 min-h-[34px] text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
-                        >
-                          <ClipboardPaste className="h-3.5 w-3.5" />
-                          <span>Paste</span>
-                        </button>
-                      </div>
+                    </div>
+                  </motion.form>
+                )}
+              </AnimatePresence>
 
-                      {(linkError || liveValidationMsg) && (
-                        <p role="alert" className="text-xs text-rose-500">
-                          {linkError || liveValidationMsg}
-                        </p>
-                      )}
-
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="md"
-                          onClick={() => {
-                            setPublicExpanded(false);
-                            setLinkError(null);
-                          }}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          type="submit"
-                          variant="emerald"
-                          size="lg"
-                          disabled={Boolean(liveValidationMsg)}
-                          className="flex-1"
-                        >
-                          {publicLink.trim() ? "Continue with Public Link" : "Open Public Workspace"}
-                          <ArrowRight className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </motion.form>
-                  )}
-                </AnimatePresence>
+              {/* Chips under CTAs */}
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-zinc-600 dark:text-zinc-400">
+                <span className="glass-card rounded-full px-3 py-1">Google Drive</span>
+                <span className="glass-card rounded-full px-3 py-1">OneDrive</span>
+                <span className="glass-card rounded-full px-3 py-1">Works on your phone</span>
               </div>
-            </div>
+            </motion.div>
           </motion.div>
-        </motion.div>
+        </div>
+
+        {/* Scroll hint */}
+        <a
+          href="#how-it-works"
+          aria-label="Scroll to How it works"
+          className="relative z-10 mt-6 mx-auto inline-flex flex-col items-center gap-1 text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-800 dark:hover:text-zinc-200 transition-colors"
+        >
+          <span>Scroll to explore</span>
+          <motion.span
+            animate={reducedMotion ? undefined : { y: [0, 5, 0] }}
+            transition={{ duration: 1.8, repeat: Infinity }}
+          >
+            <ChevronDown className="h-4 w-4" />
+          </motion.span>
+        </a>
+      </section>
+
+      {/* Sections below the hero */}
+      <main className="max-w-6xl w-full mx-auto px-4 sm:px-6">
+        <HowItWorksSection />
+        <InteractivePreviewSection />
+        <BentoFeaturesSection />
+        <FaqSection />
+        <StartOptionsSection
+          loggingIn={loggingIn}
+          onGoogleLogin={handleDirectGoogleLogin}
+          onTryInstantly={() => {
+            setPublicExpanded(true);
+            heroRef.current?.scrollIntoView({
+              behavior: reducedMotion ? "auto" : "smooth",
+            });
+          }}
+        />
       </main>
 
       {/* Footer */}
-      <footer className="relative z-10 max-w-6xl w-full mx-auto px-4 sm:px-6 py-4 pb-safe text-center text-xs text-zinc-500 dark:text-zinc-500">
-        <Link
-          href="/dashboard"
-          className="hover:text-zinc-800 dark:hover:text-zinc-300 transition-colors"
-        >
-          Open Full Dashboard &amp; Advanced Tools
-        </Link>
+      <footer className="border-t border-zinc-200/80 dark:border-white/10 mt-12">
+        <div className="max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 pb-safe flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
+          <div className="flex flex-wrap items-center justify-center gap-5">
+            <a href="#how-it-works" className="hover:text-zinc-900 dark:hover:text-zinc-200 transition-colors">
+              How it works
+            </a>
+            <a href="#features" className="hover:text-zinc-900 dark:hover:text-zinc-200 transition-colors">
+              Features
+            </a>
+            <a href="#faq" className="hover:text-zinc-900 dark:hover:text-zinc-200 transition-colors">
+              FAQ
+            </a>
+            <Link href="/search/selfie" className="hover:text-zinc-900 dark:hover:text-zinc-200 transition-colors">
+              Find by Selfie
+            </Link>
+            <Link href="/search/ai" className="hover:text-zinc-900 dark:hover:text-zinc-200 transition-colors">
+              AI Search
+            </Link>
+          </div>
+          <Link
+            href="/dashboard"
+            className="font-medium text-zinc-700 dark:text-zinc-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+          >
+            Open Full Dashboard &amp; Advanced Tools
+          </Link>
+        </div>
       </footer>
     </div>
   );
+
+  if (reducedMotion) {
+    return content;
+  }
+
+  return <ReactLenis root>{content}</ReactLenis>;
 }

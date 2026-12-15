@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Cloud, FolderOpen, Loader2, Trash2 } from "lucide-react";
+import { Cloud, FolderOpen, Trash2 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Badge, Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
+import { Badge, Button, Card, EmptyState, ErrorBanner, Skeleton } from "@/components/ui";
 import { AlbumItem, api } from "@/lib/api";
 
 export default function AlbumsPage() {
@@ -135,15 +135,15 @@ export default function AlbumsPage() {
               value={localPath}
               onChange={(e) => setLocalPath(e.target.value)}
               placeholder="e.g. D:\Photos\Vacation2026"
-              className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm"
+              className="flex-1 min-h-[44px] sm:min-h-[40px] rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white/80 dark:bg-zinc-950/80 px-3.5 text-sm focus:border-blue-500 focus:outline-none"
             />
-            <button
+            <Button
               type="submit"
-              disabled={scanning}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+              variant="primary"
+              loading={scanning}
             >
-              {scanning && <Loader2 className="h-4 w-4 animate-spin" />} Scan
-            </button>
+              Scan
+            </Button>
           </form>
         </Card>
 
@@ -157,15 +157,15 @@ export default function AlbumsPage() {
               value={driveInput}
               onChange={(e) => setDriveInput(e.target.value)}
               placeholder="Drive Folder ID or https://drive.google.com/drive/folders/..."
-              className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm"
+              className="flex-1 min-h-[44px] sm:min-h-[40px] rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white/80 dark:bg-zinc-950/80 px-3.5 text-sm focus:border-emerald-500 focus:outline-none"
             />
-            <button
+            <Button
               type="submit"
-              disabled={scanning}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+              variant="emerald"
+              loading={scanning}
             >
-              {scanning && <Loader2 className="h-4 w-4 animate-spin" />} Scan Drive
-            </button>
+              Scan Drive
+            </Button>
           </form>
         </Card>
 
@@ -179,15 +179,15 @@ export default function AlbumsPage() {
               value={oneDriveInput}
               onChange={(e) => setOneDriveInput(e.target.value)}
               placeholder="OneDrive Folder ID or https://1drv.ms/..."
-              className="flex-1 rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm"
+              className="flex-1 min-h-[44px] sm:min-h-[40px] rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white/80 dark:bg-zinc-950/80 px-3.5 text-sm focus:border-sky-500 focus:outline-none"
             />
-            <button
+            <Button
               type="submit"
-              disabled={scanning}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white hover:bg-sky-500 disabled:opacity-50"
+              variant="primary"
+              loading={scanning}
             >
-              {scanning && <Loader2 className="h-4 w-4 animate-spin" />} Scan OneDrive
-            </button>
+              Scan OneDrive
+            </Button>
           </form>
         </Card>
       </div>

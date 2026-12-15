@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
-  ArrowUpDown,
+  ArrowRight,
   Camera,
   Check,
   CheckCircle2,
@@ -35,9 +35,18 @@ import {
   ErrorBanner,
   Illustration,
   LoadingProgressBar,
-  Skeleton,
+  RangeSlider,
+  Select,
+  Switch,
   useToast,
 } from "@/components/ui";
+import { SessionRail } from "@/components/workspace/SessionRail";
+import { StepSummaryChips } from "@/components/workspace/StepSummaryChips";
+import {
+  FolderScanOverlay,
+  FolderScanSuccess,
+  MatchingFacesOverlay,
+} from "@/components/workspace/ScanOverlay";
 import { AlbumItem, JobItem, api } from "@/lib/api";
 import { ease, spring } from "@/lib/motion";
 
@@ -90,6 +99,7 @@ function formatEta(startedAtMs: number | null, processed: number, total: number)
 
 export default function SelfieFinderPage() {
   const { toast } = useToast();
+  const reducedMotion = useReducedMotion();
 
   const [albums, setAlbums] = useState<AlbumItem[]>([]);
   const [selectedAlbumId, setSelectedAlbumId] = useState<string>("");
@@ -120,6 +130,7 @@ export default function SelfieFinderPage() {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const countdownTimerRef = useRef<number | null>(null);
+  const dropInputRef = useRef<HTMLInputElement | null>(null);
 
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
@@ -129,10 +140,9 @@ export default function SelfieFinderPage() {
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   const [activeStep, setActiveStep] = useState<StepNumber>(1);
+  const [stepOverride, setStepOverride] = useState<StepNumber | null>(null);
   const hasMountedRef = useRef(false);
-  const step1Ref = useRef<HTMLDivElement | null>(null);
-  const step2Ref = useRef<HTMLDivElement | null>(null);
-  const step3Ref = useRef<HTMLDivElement | null>(null);
+  const panelTopRef = useRef<HTMLDivElement | null>(null);
 
   const [driveBrowserOpen, setDriveBrowserOpen] = useState(false);
   const [driveFolders, setDriveFolders] = useState<{ id: string; name: string }[]>([]);
@@ -185,6 +195,7 @@ export default function SelfieFinderPage() {
       const publicParam = params.get("public");
       if (driveParam) {
         setDriveUrl(driveParam);
+        setStepOverride(1);
       }
       if (publicParam === "1" || publicParam === "true") {
         setUsePublicApiKey(true);
@@ -203,16 +214,27 @@ export default function SelfieFinderPage() {
     };
   }, [stopCamera]);
 
-  // Scroll active step into view on user-driven step change
+  const folderReady = albums.length > 0 || Boolean(selectedAlbumId) || Boolean(scanSuccessMsg);
+  const matchesReady = searching || results.length > 0 || hasSearched;
+  const derivedStep: StepNumber = matchesReady ? 3 : folderReady ? 2 : 1;
+  const currentStep: StepNumber = stepOverride ?? derivedStep;
+
+  const goToStep = useCallback((step: StepNumber) => {
+    setStepOverride(step);
+    setActiveStep(step);
+  }, []);
+
+  // Scroll active step container smoothly when step changes
   useEffect(() => {
     if (!hasMountedRef.current) {
       hasMountedRef.current = true;
       return;
     }
-    const targetRef =
-      activeStep === 1 ? step1Ref : activeStep === 2 ? step2Ref : step3Ref;
-    targetRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [activeStep]);
+    panelTopRef.current?.scrollIntoView({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "nearest",
+    });
+  }, [currentStep, reducedMotion]);
 
   const addSelfieFiles = useCallback(
     (incoming: File[]) => {
@@ -415,6 +437,7 @@ export default function SelfieFinderPage() {
       toast({ title: "Folder indexed", description: msg, variant: "success" });
       setDriveUrl("");
       window.setTimeout(() => {
+        setStepOverride(null);
         setActiveStep(2);
       }, 650);
     } catch (err) {
@@ -436,6 +459,7 @@ export default function SelfieFinderPage() {
     setSearching(true);
     setError(null);
     setStatusMsg(null);
+    setStepOverride(null);
     setActiveStep(3);
     try {
       const res = await api.searchSelfies(
@@ -642,128 +666,49 @@ export default function SelfieFinderPage() {
     ? formatEta(scanStartedAt, scanJob.processed_items, scanJob.total_items)
     : null;
 
-  const step1Done = activeStep > 1;
-  const step2Done = activeStep > 2 && selfies.length > 0;
-  const progressPct = activeStep === 1 ? 0 : activeStep === 2 ? 50 : 100;
+  const folderLabel = selectedAlbum
+    ? `${selectedAlbum.name} (${selectedAlbum.photo_count})`
+    : albums.length > 0
+    ? `All ${albums.length} album(s)`
+    : "No folder selected";
 
-  const stepsMeta = [
-    {
-      num: 1 as StepNumber,
-      title: "Folder",
-      subtitle: selectedAlbum
-        ? `${selectedAlbum.name} (${selectedAlbum.photo_count})`
-        : albums.length > 0
-        ? `All ${albums.length} album(s)`
-        : "Scan cloud link",
-      icon: "/assets/steps/step-folder.webp",
-      fallback: <FolderOpen className="h-4 w-4" />,
-    },
-    {
-      num: 2 as StepNumber,
-      title: "Selfie",
-      subtitle:
-        selfies.length > 0
-          ? `${selfies.length}/5 ${selfies.length > 1 ? "group" : "selfie"}`
-          : "1–5 references",
-      icon: "/assets/steps/step-selfie.webp",
-      fallback: <Camera className="h-4 w-4" />,
-    },
-    {
-      num: 3 as StepNumber,
-      title: "Matches",
-      subtitle:
-        results.length > 0 ? `${results.length} found` : "View & export",
-      icon: "/assets/steps/step-results.webp",
-      fallback: <Users className="h-4 w-4" />,
-    },
-  ];
+  const folderProvider: "gdrive" | "onedrive" | "unknown" =
+    provider !== "unknown"
+      ? provider
+      : selectedAlbum?.provider === "onedrive"
+      ? "onedrive"
+      : selectedAlbum?.provider === "gdrive"
+      ? "gdrive"
+      : "unknown";
 
   const activePreset = SIMILARITY_PRESETS.find(
     (p) => Math.abs(p.value - minSimilarity) < 0.03
   )?.id;
 
+  const strictnessLabel =
+    SIMILARITY_PRESETS.find((p) => p.id === activePreset)?.label ?? "Custom";
+
+  const step1Done = folderReady;
+  const step2Done = selfies.length > 0;
+  // Keep activeStep synced for accessibility/reference
+  void activeStep;
+
   return (
     <AppShell
+      eyebrow="Guided Finder"
       title="Selfie & Group Finder"
       subtitle="Scan a cloud folder, add 1–5 selfies, and review matched frames"
     >
-      {/* 3-node guided stepper */}
-      <div className="mb-6 rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-white/70 dark:bg-zinc-900/50 backdrop-blur-xl p-4 sm:p-5">
-        <div className="relative">
-          <div
-            aria-hidden="true"
-            className="absolute top-5 left-10 right-10 h-0.5 bg-zinc-200 dark:bg-zinc-800"
-          >
-            <motion.div
-              className="h-full bg-gradient-to-r from-blue-600 to-emerald-500"
-              initial={false}
-              animate={{ width: `${progressPct}%` }}
-              transition={{ duration: 0.4, ease }}
-            />
-          </div>
-
-          <div className="relative grid grid-cols-3 gap-2">
-            {stepsMeta.map((s) => {
-              const isActive = activeStep === s.num;
-              const isDone =
-                (s.num === 1 && step1Done) ||
-                (s.num === 2 && step2Done) ||
-                (s.num === 3 && hasSearched && results.length > 0 && activeStep === 3);
-              const clickable =
-                s.num <= activeStep ||
-                s.num === 2 ||
-                (s.num === 3 && (results.length > 0 || hasSearched));
-
-              return (
-                <button
-                  key={s.num}
-                  type="button"
-                  disabled={!clickable}
-                  onClick={() => clickable && setActiveStep(s.num)}
-                  className={`group flex flex-col items-center text-center rounded-xl p-1.5 transition-opacity ${
-                    clickable ? "cursor-pointer" : "cursor-default opacity-60"
-                  }`}
-                >
-                  <div
-                    className={`relative flex h-10 w-10 items-center justify-center rounded-xl border transition-all duration-200 overflow-hidden ${
-                      isActive
-                        ? "border-blue-500 ring-2 ring-blue-500/30 shadow-sm shadow-blue-600/20 scale-105 bg-zinc-950"
-                        : isDone
-                        ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-500"
-                        : "border-zinc-300 dark:border-zinc-700 bg-zinc-100 dark:bg-zinc-900"
-                    }`}
-                  >
-                    {isDone && !isActive ? (
-                      <Check className="h-4 w-4 text-emerald-500 stroke-[2.5]" />
-                    ) : (
-                      <Illustration
-                        src={s.icon}
-                        alt={s.title}
-                        width={40}
-                        height={40}
-                        className="h-full w-full"
-                        imgClassName="object-cover"
-                        fallbackIcon={s.fallback}
-                      />
-                    )}
-                  </div>
-                  <span
-                    className={`mt-2 text-xs font-semibold ${
-                      isActive
-                        ? "text-blue-600 dark:text-blue-400"
-                        : "text-zinc-700 dark:text-zinc-200"
-                    }`}
-                  >
-                    {s.num}. {s.title}
-                  </span>
-                  <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate max-w-full">
-                    {s.subtitle}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      {/* Subtle ambient spotlight (no 3D scene here) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-16 -z-10 flex justify-center overflow-hidden"
+      >
+        <div
+          className={`h-72 w-[42rem] rounded-full bg-gradient-to-r from-blue-500/10 via-indigo-500/10 to-emerald-500/10 blur-3xl ${
+            reducedMotion ? "" : "animate-float"
+          }`}
+        />
       </div>
 
       {error && (
@@ -807,47 +752,78 @@ export default function SelfieFinderPage() {
         </div>
       )}
 
-      <div className="space-y-6">
-        <div className="grid gap-6 lg:grid-cols-2 items-start">
-          {/* STEP 1: FOLDER */}
-          <div ref={step1Ref}>
-            <Card variant="glass" className="overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <Illustration
-                    src="/assets/steps/step-folder.webp"
-                    alt="Source folder"
-                    width={44}
-                    height={44}
-                    className="h-10 w-10 rounded-xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 dark:bg-none dark:ring-0 shrink-0"
-                    imgClassName="object-cover dark:mix-blend-screen"
-                    fallbackIcon={<FolderOpen className="h-4 w-4" />}
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-sm font-semibold">1. Source Folder</h2>
-                      {step1Done && (
-                        <Badge variant="success">
-                          {selectedAlbum
-                            ? `${selectedAlbum.name} (${selectedAlbum.photo_count})`
-                            : albums.length > 0
-                            ? `${albums.length} album(s) ready`
-                            : "Ready"}
-                        </Badge>
-                      )}
-                    </div>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
-                      Scan a Google Drive or OneDrive folder, or search already-indexed albums
-                    </p>
-                  </div>
-                </div>
-              </div>
+      <div className="grid gap-6 lg:grid-cols-[340px_1fr] items-start">
+        {/* LEFT: Sticky Session Rail (Desktop) + Sticky Dot Stepper (Mobile) */}
+        <SessionRail
+          activeStep={currentStep}
+          step1Done={step1Done}
+          step2Done={step2Done}
+          hasResults={results.length > 0}
+          hasSearched={hasSearched}
+          onSelectStep={goToStep}
+          folderLabel={folderLabel}
+          folderProvider={folderProvider}
+          selfies={selfies}
+          onRemoveSelfie={removeSelfie}
+          strictnessLabel={strictnessLabel}
+          strictnessPct={Math.round(minSimilarity * 100)}
+          matchCount={results.length}
+          bestCount={bestMatches.length}
+        />
 
-              <div className="px-5 pb-5 pt-1 border-t border-zinc-200/70 dark:border-white/10 space-y-4">
-                    <form onSubmit={handleDriveScan} className="space-y-3 pt-3">
-                      <div className="flex flex-col sm:flex-row gap-2">
+        {/* RIGHT: Active Step Panel */}
+        <div ref={panelTopRef} className="min-w-0">
+          <StepSummaryChips
+            activeStep={currentStep}
+            step1Done={step1Done}
+            step2Done={step2Done}
+            folderSummary={folderLabel}
+            selfieCount={selfies.length}
+            strictnessLabel={`${strictnessLabel} · ${Math.round(minSimilarity * 100)}%`}
+            onEditStep={goToStep}
+          />
+
+          <AnimatePresence mode="wait" initial={false}>
+            {/* STEP 1: FOLDER */}
+            {currentStep === 1 && (
+              <motion.div
+                key="step-1"
+                initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                transition={{ duration: 0.22, ease }}
+              >
+                <Card variant="glass" className="overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Illustration
+                        src="/assets/steps/step-folder.webp"
+                        alt="Source folder"
+                        width={48}
+                        height={48}
+                        className="h-12 w-12 shrink-0"
+                        imgClassName="object-contain"
+                        fallbackIcon={<FolderOpen className="h-5 w-5" />}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h2 className="text-base font-semibold">1. Source Folder</h2>
+                          {step1Done && (
+                            <Badge variant="success">{folderLabel}</Badge>
+                          )}
+                        </div>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                          Scan a Google Drive or OneDrive folder, or pick an already-indexed album
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="px-5 pb-6 pt-2 border-t border-zinc-200/70 dark:border-white/10 space-y-4">
+                    <form onSubmit={handleDriveScan} className="space-y-4 pt-3">
+                      <div className="flex flex-col sm:flex-row gap-2.5">
                         <div className="relative flex-1 flex items-center">
-                          <span className="pointer-events-none absolute left-3 flex items-center text-zinc-400">
+                          <span className="pointer-events-none absolute left-3.5 flex items-center text-zinc-400">
                             {provider === "onedrive" ? (
                               <Cloud className="h-4 w-4 text-sky-500" />
                             ) : provider === "gdrive" ? (
@@ -861,12 +837,12 @@ export default function SelfieFinderPage() {
                             value={driveUrl}
                             onChange={(e) => setDriveUrl(e.target.value)}
                             placeholder="Paste Google Drive or OneDrive folder URL..."
-                            className="w-full min-h-[44px] rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white/80 dark:bg-zinc-950/80 pl-9 pr-20 text-sm placeholder:text-zinc-400 focus:border-blue-500 focus:outline-none"
+                            className="w-full min-h-[48px] rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white/85 dark:bg-zinc-950/85 pl-10 pr-20 text-sm placeholder:text-zinc-400 focus:border-blue-500 focus:outline-none"
                           />
                           <button
                             type="button"
                             onClick={handlePasteUrl}
-                            className="absolute right-1.5 inline-flex items-center gap-1 rounded-lg px-2.5 min-h-[34px] text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                            className="absolute right-2 inline-flex items-center gap-1 rounded-lg px-2.5 min-h-[34px] text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
                           >
                             <ClipboardPaste className="h-3.5 w-3.5" />
                             <span>Paste</span>
@@ -876,6 +852,7 @@ export default function SelfieFinderPage() {
                         <Button
                           type="submit"
                           variant="emerald"
+                          size="lg"
                           loading={scanningDrive}
                           disabled={!driveUrl.trim()}
                         >
@@ -883,18 +860,14 @@ export default function SelfieFinderPage() {
                         </Button>
                       </div>
 
-                      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-500 dark:text-zinc-400">
-                        <label className="inline-flex items-center gap-2 cursor-pointer min-h-[36px]">
-                          <input
-                            type="checkbox"
-                            checked={usePublicApiKey}
-                            onChange={(e) => setUsePublicApiKey(e.target.checked)}
-                            className="h-4 w-4 rounded border-zinc-400 accent-emerald-600"
-                          />
-                          <span>Use public Drive API key (skip OAuth)</span>
-                        </label>
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <Switch
+                          checked={usePublicApiKey}
+                          onChange={setUsePublicApiKey}
+                          label="Use public Drive API key (skip OAuth)"
+                        />
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <Button
                             type="button"
                             variant="secondary"
@@ -910,11 +883,10 @@ export default function SelfieFinderPage() {
                           >
                             {driveBrowserOpen ? "Hide Drive Folders" : "Browse My Drive"}
                           </Button>
-                          <select
+                          <Select
                             value={selectedAlbumId}
                             onChange={(e) => setSelectedAlbumId(e.target.value)}
                             aria-label="Filter album"
-                            className="min-h-[38px] rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-1.5 text-xs text-zinc-800 dark:text-zinc-200"
                           >
                             <option value="">All Indexed Albums</option>
                             {albums.map((a) => (
@@ -922,7 +894,7 @@ export default function SelfieFinderPage() {
                                 {a.name} ({a.photo_count})
                               </option>
                             ))}
-                          </select>
+                          </Select>
                         </div>
                       </div>
                     </form>
@@ -1021,86 +993,91 @@ export default function SelfieFinderPage() {
                     )}
 
                     {scanningDrive && (
-                      <LoadingProgressBar
-                        label={
+                      <FolderScanOverlay
+                        statusLabel={
                           scanJob
-                            ? `Scanning folder (${scanJob.status})...`
-                            : "Starting cloud folder scan..."
+                            ? `Scanning folder (${scanJob.status})…`
+                            : "Starting cloud folder scan…"
                         }
-                        current={scanJob?.processed_items}
+                        processed={scanJob?.processed_items}
                         total={scanJob?.total_items}
-                        hint={
-                          scanEta
-                            ? `Detecting faces and generating thumbnails · ${scanEta}`
-                            : "Indexing photos and detecting faces in the background..."
-                        }
+                        eta={scanEta}
                       />
                     )}
 
                     {scanSuccessMsg && !scanningDrive && (
-                      <motion.div
-                        initial={{ opacity: 0, scale: 0.96 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={spring}
-                        className="flex items-center gap-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-600 dark:text-emerald-400"
-                      >
-                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                        <span>{scanSuccessMsg}</span>
-                      </motion.div>
+                      <FolderScanSuccess message={scanSuccessMsg} />
                     )}
 
                     {albums.length === 0 && !scanningDrive && !driveUrl && (
                       <EmptyState
                         illustration="/assets/empty/empty-no-folder.webp"
-                        title="No folders indexed yet"
-                        description="Paste a Google Drive or OneDrive link above to scan photos and detect faces."
+                        title="Add a photo folder to begin"
+                        description="Paste a Google Drive or OneDrive link above to index faces for matching."
+                        className="min-h-[34dvh]"
                       />
                     )}
 
-                    <div className="pt-1">
-                      <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                        {albums.length > 0
-                          ? `${albums.length} indexed album(s) ready in this session.`
-                          : "Paste a Drive link above and click Scan, or select an existing album."}
-                      </span>
+                    {folderReady && !scanningDrive && (
+                      <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200/60 dark:border-white/10">
+                        <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                          {albums.length > 0
+                            ? `${albums.length} indexed album(s) ready.`
+                            : "Folder ready."}
+                        </span>
+                        <Button
+                          variant="primary"
+                          size="md"
+                          onClick={() => goToStep(2)}
+                        >
+                          Continue to Selfies
+                          <ArrowRight className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                </Card>
+              </motion.div>
+            )}
+
+            {/* STEP 2: SELFIES */}
+            {currentStep === 2 && (
+              <motion.div
+                key="step-2"
+                initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                transition={{ duration: 0.22, ease }}
+              >
+                <Card variant="glass" className="overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Illustration
+                        src="/assets/steps/step-selfie.webp"
+                        alt="Reference selfies"
+                        width={48}
+                        height={48}
+                        className="h-12 w-12 shrink-0"
+                        imgClassName="object-contain"
+                        fallbackIcon={<Camera className="h-5 w-5" />}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h2 className="text-base font-semibold">2. Reference Selfies</h2>
+                          <Badge variant="info">{selfies.length}/5</Badge>
+                          <Badge variant={selfies.length > 1 ? "success" : "default"}>
+                            {selfies.length > 1 ? "Group" : "Single person"}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                          Upload, paste (Ctrl+V), or snap 1–5 selfies for single or group matching
+                        </p>
+                      </div>
                     </div>
                   </div>
-            </Card>
-          </div>
 
-          {/* STEP 2: SELFIE */}
-          <div ref={step2Ref}>
-            <Card variant="glass" className="overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <Illustration
-                    src="/assets/steps/step-selfie.webp"
-                    alt="Reference selfies"
-                    width={44}
-                    height={44}
-                    className="h-10 w-10 rounded-xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 dark:bg-none dark:ring-0 shrink-0"
-                    imgClassName="object-cover dark:mix-blend-screen"
-                    fallbackIcon={<Camera className="h-4 w-4" />}
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="text-sm font-semibold">2. Reference Selfies</h2>
-                      <Badge variant="info">{selfies.length}/5</Badge>
-                      <Badge variant={selfies.length > 1 ? "success" : "default"}>
-                        {selfies.length > 1
-                          ? "Co-occurrence (All Together)"
-                          : "Single Person Match"}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
-                      Upload, paste (Ctrl+V), or capture 1–5 selfies for single or group matching
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="px-5 pb-5 pt-4 border-t border-zinc-200/70 dark:border-white/10 space-y-5">
-                    {/* Dropzone + capture buttons */}
+                  <div className="px-5 pb-6 pt-4 border-t border-zinc-200/70 dark:border-white/10 space-y-5">
+                    {/* Big Dropzone with animated gradient dashed border */}
                     <div
                       onDragOver={(e) => {
                         e.preventDefault();
@@ -1112,55 +1089,86 @@ export default function SelfieFinderPage() {
                         setIsDraggingOver(false);
                         addSelfieFiles(Array.from(e.dataTransfer.files || []));
                       }}
-                      className={`rounded-2xl border-2 border-dashed p-5 text-center transition-colors ${
+                      onClick={(e) => {
+                        if ((e.target as HTMLElement).closest("button, label, input")) return;
+                        if (selfies.length < 5) dropInputRef.current?.click();
+                      }}
+                      className={`relative rounded-2xl p-[1.5px] transition-transform duration-200 cursor-pointer ${
                         isDraggingOver
-                          ? "border-blue-500 bg-blue-500/10"
-                          : "border-zinc-300 dark:border-zinc-700/80 bg-zinc-50/70 dark:bg-zinc-950/40"
+                          ? "scale-[1.01] bg-gradient-to-r from-blue-500 via-emerald-400 to-indigo-500 shadow-lg shadow-blue-500/20"
+                          : "bg-gradient-to-r from-blue-500/35 via-indigo-500/25 to-emerald-500/35"
                       }`}
                     >
-                      <p className="text-sm font-medium text-zinc-800 dark:text-zinc-200">
-                        Drop 1–5 selfies here, press Ctrl+V to paste, or pick a source
-                      </p>
-                      <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                        Add multiple people&apos;s selfies to find group photos where everyone appears together
-                      </p>
+                      <input
+                        ref={dropInputRef}
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        onChange={handleFileUpload}
+                        disabled={selfies.length >= 5}
+                        className="sr-only"
+                      />
 
-                      <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                        <Button
-                          variant="secondary"
-                          size="md"
-                          onClick={() => (cameraOpen ? stopCamera() : startCamera())}
-                          disabled={selfies.length >= 5 && !cameraOpen}
-                          icon={<Camera className="h-4 w-4 text-blue-500" />}
+                      <div className="rounded-[15px] border-2 border-dashed border-zinc-300/80 dark:border-white/15 bg-white/80 dark:bg-zinc-950/75 p-6 text-center">
+                        <div
+                          className={`mx-auto mb-3 h-20 w-20 transition-all duration-200 ${
+                            isDraggingOver
+                              ? "scale-110 drop-shadow-[0_0_20px_rgba(59,130,246,0.5)]"
+                              : ""
+                          }`}
                         >
-                          Use Webcam
-                        </Button>
-
-                        <label className="sm:hidden inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white/80 dark:bg-zinc-900/80 min-h-[44px] px-4 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">
-                          <Camera className="h-4 w-4 text-blue-500" />
-                          <span>Mobile Camera</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            capture="user"
-                            onChange={handleFileUpload}
-                            disabled={selfies.length >= 5}
-                            className="hidden"
+                          <Illustration
+                            src="/assets/steps/step-selfie.webp"
+                            alt="Drop selfie here"
+                            width={80}
+                            height={80}
+                            className="h-20 w-20"
+                            imgClassName="object-contain"
+                            fallbackIcon={<Camera className="h-8 w-8 text-blue-500" />}
                           />
-                        </label>
+                        </div>
 
-                        <label className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-950 min-h-[44px] sm:min-h-[40px] px-4 text-sm font-medium hover:opacity-90 cursor-pointer transition-opacity">
-                          <Upload className="h-4 w-4" />
-                          <span>Upload Selfies</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            multiple
-                            onChange={handleFileUpload}
+                        <p className="text-sm font-medium text-zinc-800 dark:text-zinc-100">
+                          Drop 1–5 selfies here, press Ctrl+V, or click to upload
+                        </p>
+                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                          Add multiple people&apos;s selfies to find group photos where everyone appears together
+                        </p>
+
+                        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                          <Button
+                            variant="secondary"
+                            size="md"
+                            onClick={() => (cameraOpen ? stopCamera() : startCamera())}
+                            disabled={selfies.length >= 5 && !cameraOpen}
+                            icon={<Camera className="h-4 w-4 text-blue-500" />}
+                          >
+                            Use Webcam
+                          </Button>
+
+                          <label className="sm:hidden inline-flex items-center justify-center gap-2 glass-card min-h-[44px] px-4 rounded-xl text-sm font-medium cursor-pointer">
+                            <Camera className="h-4 w-4 text-blue-500" />
+                            <span>Mobile Camera</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              capture="user"
+                              onChange={handleFileUpload}
+                              disabled={selfies.length >= 5}
+                              className="sr-only"
+                            />
+                          </label>
+
+                          <Button
+                            variant="primary"
+                            size="md"
                             disabled={selfies.length >= 5}
-                            className="hidden"
-                          />
-                        </label>
+                            onClick={() => dropInputRef.current?.click()}
+                            icon={<Upload className="h-4 w-4" />}
+                          >
+                            Upload Selfies
+                          </Button>
+                        </div>
                       </div>
                     </div>
 
@@ -1168,20 +1176,20 @@ export default function SelfieFinderPage() {
                     <AnimatePresence>
                       {selfies.length > 0 && (
                         <motion.div
-                          initial={{ opacity: 0, y: 8 }}
+                          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
                           animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -8 }}
+                          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
                           className="grid grid-cols-3 sm:grid-cols-5 gap-3"
                         >
                           {selfies.map((s, idx) => (
                             <motion.div
                               key={s.id}
                               layout
-                              initial={{ opacity: 0, scale: 0.85 }}
+                              initial={reducedMotion ? false : { opacity: 0, scale: 0.85 }}
                               animate={{ opacity: 1, scale: 1 }}
-                              exit={{ opacity: 0, scale: 0.85 }}
+                              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
                               transition={spring}
-                              className="relative aspect-square rounded-2xl overflow-hidden border border-zinc-200 dark:border-zinc-700 bg-zinc-900 shadow-sm"
+                              className="relative aspect-square rounded-2xl overflow-hidden border border-zinc-200 dark:border-white/15 bg-zinc-900 shadow-sm"
                             >
                               <img
                                 src={s.previewUrl}
@@ -1205,19 +1213,19 @@ export default function SelfieFinderPage() {
                       )}
                     </AnimatePresence>
 
-                    {/* Similarity Segmented Control + Fine-tune */}
-                    <div className="rounded-2xl border border-zinc-200/80 dark:border-white/10 bg-zinc-50/70 dark:bg-zinc-950/40 p-4 space-y-3">
+                    {/* Strictness Segmented Control + Fine-tune */}
+                    <div className="glass-card rounded-2xl p-4 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <div className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
-                            Match Sensitivity
+                            Match strictness
                           </div>
                           <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
                             Threshold: <span className="tabular-nums font-medium">{Math.round(minSimilarity * 100)}%</span> (Balanced works best for varied angles)
                           </div>
                         </div>
 
-                        <div className="inline-flex rounded-xl bg-zinc-200/70 dark:bg-zinc-900 p-1 border border-zinc-200 dark:border-zinc-800">
+                        <div className="inline-flex rounded-xl bg-zinc-200/70 dark:bg-zinc-900 p-1 border border-zinc-200 dark:border-white/10">
                           {SIMILARITY_PRESETS.map((preset) => {
                             const active = activePreset === preset.id;
                             return (
@@ -1235,7 +1243,7 @@ export default function SelfieFinderPage() {
                                   <motion.span
                                     layoutId="similarity-preset-pill"
                                     transition={spring}
-                                    className="absolute inset-0 -z-10 rounded-lg bg-blue-600 shadow-sm"
+                                    className="absolute inset-0 -z-10 rounded-lg bg-gradient-to-b from-blue-500 to-indigo-600 shadow-sm"
                                   />
                                 )}
                                 {preset.label}
@@ -1253,7 +1261,7 @@ export default function SelfieFinderPage() {
                           className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200 cursor-pointer"
                         >
                           <SlidersHorizontal className="h-3.5 w-3.5" />
-                          <span>Fine-tune threshold</span>
+                          <span>Fine-tune</span>
                           <ChevronDown
                             className={`h-3.5 w-3.5 transition-transform duration-150 ${
                               fineTuneOpen ? "rotate-180" : ""
@@ -1264,26 +1272,24 @@ export default function SelfieFinderPage() {
                         <AnimatePresence initial={false}>
                           {fineTuneOpen && (
                             <motion.div
-                              initial={{ height: 0, opacity: 0 }}
+                              initial={reducedMotion ? false : { height: 0, opacity: 0 }}
                               animate={{ height: "auto", opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
+                              exit={reducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
                               transition={{ duration: 0.2, ease }}
                               className="overflow-hidden"
                             >
                               <div className="pt-3 flex items-center gap-3 text-xs">
-                                <span className="text-zinc-500 tabular-nums w-24 shrink-0">
-                                  Min: {Math.round(minSimilarity * 100)}%
+                                <span className="text-zinc-500 dark:text-zinc-400 shrink-0">
+                                  Strictness
                                 </span>
-                                <input
-                                  type="range"
+                                <RangeSlider
                                   min={0.25}
                                   max={0.75}
                                   step={0.05}
                                   value={minSimilarity}
-                                  onChange={(e) =>
-                                    setMinSimilarity(parseFloat(e.target.value))
-                                  }
-                                  className="flex-1 accent-blue-600 cursor-pointer"
+                                  ariaLabel="Match strictness"
+                                  onChange={setMinSimilarity}
+                                  className="flex-1"
                                 />
                                 <span className="text-[11px] text-zinc-400 hidden sm:inline">
                                   25% loose – 75% strict
@@ -1305,69 +1311,57 @@ export default function SelfieFinderPage() {
                       className="w-full"
                     >
                       {searching
-                        ? "Matching Faces..."
+                        ? "Scanning Faces..."
                         : selfies.length > 1
                         ? `Find Photos With All ${selfies.length} People`
                         : "Find Matching Photos"}
                     </Button>
                   </div>
-            </Card>
-          </div>
-        </div>
+                </Card>
+              </motion.div>
+            )}
 
-        {/* STEP 3: MATCHES */}
-        <div ref={step3Ref}>
-          <Card variant="glass" className="overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-              <div className="flex items-center gap-3 min-w-0">
-                <Illustration
-                  src="/assets/steps/step-results.webp"
-                  alt="Matched photos"
-                  width={44}
-                  height={44}
-                  className="h-10 w-10 rounded-xl overflow-hidden bg-gradient-to-br from-zinc-900 to-zinc-950 ring-1 ring-white/10 dark:bg-none dark:ring-0 shrink-0"
-                  imgClassName="object-cover dark:mix-blend-screen"
-                  fallbackIcon={<Users className="h-4 w-4" />}
-                />
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-sm font-semibold">3. Matched Photos</h2>
-                    {results.length > 0 && (
-                      <Badge variant="success">{results.length} found</Badge>
-                    )}
-                    {lastMode === "co_occurrence" && results.length > 0 && (
-                      <Badge variant="info">Co-occurrence</Badge>
-                    )}
-                  </div>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate">
-                    Tap any photo to inspect full screen, or select multiple to export or ZIP
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="px-5 pb-6 pt-4 border-t border-zinc-200/70 dark:border-white/10 space-y-5">
-                    {searching && (
-                      <div className="space-y-4">
-                        <LoadingProgressBar
-                          label="Analyzing selfie & matching faces across your indexed photos..."
-                          hint="First search after server startup may take ~10–20s to warm up the AI model."
-                        />
-                        <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
-                          {Array.from({ length: 8 }).map((_, i) => (
-                            <div
-                              key={i}
-                              className="rounded-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden bg-white dark:bg-zinc-900/50"
-                            >
-                              <Skeleton className="aspect-square w-full rounded-none" />
-                              <div className="p-3 flex items-center justify-between gap-2">
-                                <Skeleton className="h-3 w-24 rounded-md" />
-                                <Skeleton className="h-4 w-10 rounded-full" />
-                              </div>
-                            </div>
-                          ))}
+            {/* STEP 3: MATCHES */}
+            {currentStep === 3 && (
+              <motion.div
+                key="step-3"
+                initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+                transition={{ duration: 0.22, ease }}
+              >
+                <Card variant="glass" className="overflow-hidden">
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Illustration
+                        src="/assets/steps/step-results.webp"
+                        alt="Matched photos"
+                        width={48}
+                        height={48}
+                        className="h-12 w-12 shrink-0"
+                        imgClassName="object-contain"
+                        fallbackIcon={<Users className="h-5 w-5" />}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h2 className="text-base font-semibold">3. Matched Photos</h2>
+                          {results.length > 0 && (
+                            <Badge variant="success">{results.length} found</Badge>
+                          )}
+                          {lastMode === "co_occurrence" && results.length > 0 && (
+                            <Badge variant="info">Co-occurrence</Badge>
+                          )}
                         </div>
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                          Tap any photo to inspect full screen, or select multiple to export or ZIP
+                        </p>
                       </div>
+                    </div>
+                  </div>
+
+                  <div className="px-5 pb-6 pt-4 border-t border-zinc-200/70 dark:border-white/10 space-y-5">
+                    {searching && (
+                      <MatchingFacesOverlay selfieCount={selfies.length} />
                     )}
 
                     {exportingDrive && (
@@ -1387,8 +1381,18 @@ export default function SelfieFinderPage() {
                         }
                         description={
                           hasSearched
-                            ? "Try switching sensitivity to Loose or adding a clearer front-facing selfie above."
-                            : "Capture or upload 1–5 selfies above and click Find Matching Photos."
+                            ? "Try switching strictness to Loose or adding a clearer front-facing selfie."
+                            : "Add 1–5 selfies and run a search to see matching photos here."
+                        }
+                        action={
+                          <Button
+                            variant="primary"
+                            size="md"
+                            onClick={() => goToStep(2)}
+                            icon={<Camera className="h-4 w-4" />}
+                          >
+                            Adjust Selfies &amp; Retry
+                          </Button>
                         }
                       />
                     ) : null}
@@ -1397,38 +1401,23 @@ export default function SelfieFinderPage() {
                       <div className="space-y-6">
                         {/* Summary Header */}
                         <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center gap-2 text-sm font-semibold tabular-nums">
-                            <span>
-                              {results.length} Matched Photo
-                              {results.length === 1 ? "" : "s"}
+                          <div className="text-sm font-semibold tabular-nums">
+                            {results.length} photo{results.length === 1 ? "" : "s"} ·{" "}
+                            <span className="text-emerald-600 dark:text-emerald-400">
+                              {bestMatches.length} best match{bestMatches.length === 1 ? "" : "es"}
                             </span>
-                            {bestMatches.length > 0 && possibleMatches.length > 0 && (
-                              <span className="text-xs font-normal text-zinc-500 dark:text-zinc-400">
-                                ({bestMatches.length} best · {possibleMatches.length} possible)
-                              </span>
-                            )}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2">
-                            <div className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 dark:border-zinc-700 px-2.5 min-h-[38px] text-xs">
-                              <ArrowUpDown className="h-3.5 w-3.5 text-zinc-400" />
-                              <select
-                                aria-label="Sort matches"
-                                value={sortMode}
-                                onChange={(e) => setSortMode(e.target.value as SortMode)}
-                                className="bg-transparent font-medium text-zinc-700 dark:text-zinc-200 focus:outline-none cursor-pointer"
-                              >
-                                <option value="similarity" className="dark:bg-zinc-900">
-                                  Highest Match
-                                </option>
-                                <option value="quality" className="dark:bg-zinc-900">
-                                  Best Quality
-                                </option>
-                                <option value="name" className="dark:bg-zinc-900">
-                                  File Name
-                                </option>
-                              </select>
-                            </div>
+                            <Select
+                              aria-label="Sort matches"
+                              value={sortMode}
+                              onChange={(e) => setSortMode(e.target.value as SortMode)}
+                            >
+                              <option value="similarity">Highest Match</option>
+                              <option value="quality">Best Quality</option>
+                              <option value="name">File Name</option>
+                            </Select>
 
                             <Button
                               variant="secondary"
@@ -1546,7 +1535,10 @@ export default function SelfieFinderPage() {
                       </div>
                     )}
                   </div>
-          </Card>
+                </Card>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
 

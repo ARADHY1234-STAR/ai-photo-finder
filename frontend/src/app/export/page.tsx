@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Cloud, Download, ExternalLink } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
-import { Card, ErrorBanner } from "@/components/ui";
+import { Button, Card, ErrorBanner } from "@/components/ui";
 import { PhotoItem, api } from "@/lib/api";
 
 export default function ExportPage() {
@@ -83,7 +83,7 @@ export default function ExportPage() {
             type="text"
             value={folderName}
             onChange={(e) => setFolderName(e.target.value)}
-            className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-transparent px-3 py-2 text-sm"
+            className="w-full min-h-[44px] sm:min-h-[40px] rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white/80 dark:bg-zinc-950/80 px-3.5 text-sm focus:border-blue-500 focus:outline-none"
           />
           <p className="mt-1.5 text-xs text-zinc-500">
             Ready to export {photoIds.length} indexed photos.
@@ -91,29 +91,35 @@ export default function ExportPage() {
         </div>
 
         <div className="flex flex-wrap gap-3">
-          <button
+          <Button
+            variant="primary"
             onClick={exportDrive}
-            disabled={exporting || photoIds.length === 0}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50"
+            loading={exporting}
+            disabled={photoIds.length === 0}
+            icon={<Cloud className="h-4 w-4" />}
           >
-            <Cloud className="h-4 w-4" /> Export to Google Drive
-          </button>
+            Export to Google Drive
+          </Button>
 
-          <button
+          <Button
+            variant="emerald"
             onClick={exportOneDrive}
-            disabled={exporting || photoIds.length === 0}
-            className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-sky-500 disabled:opacity-50"
+            loading={exporting}
+            disabled={photoIds.length === 0}
+            icon={<Cloud className="h-4 w-4" />}
           >
-            <Cloud className="h-4 w-4" /> Export to OneDrive
-          </button>
+            Export to OneDrive
+          </Button>
 
-          <button
+          <Button
+            variant="secondary"
             onClick={exportZip}
-            disabled={exporting || photoIds.length === 0}
-            className="inline-flex items-center gap-2 rounded-lg border border-zinc-300 dark:border-zinc-700 px-4 py-2.5 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-50"
+            loading={exporting}
+            disabled={photoIds.length === 0}
+            icon={<Download className="h-4 w-4" />}
           >
-            <Download className="h-4 w-4" /> Download ZIP
-          </button>
+            Download ZIP
+          </Button>
         </div>
 
         {shareUrl && (
