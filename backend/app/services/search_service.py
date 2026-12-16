@@ -261,3 +261,65 @@ def match_selfies_cooccurrence(
         reverse=True,
     )
     return results[:limit]
+
+
+def match_selfies_same_person(
+    db: Session,
+    user_id: uuid.UUID,
+    query_embeddings: list[list[float]],
+    min_similarity: float = 0.38,
+    album_id: uuid.UUID | None = None,
+    limit: int = 100,
+) -> list[dict[str, Any]]:
+    """Find photos matching ANY of 1-5 reference selfies of the same person (best angle wins)."""
+    if not query_embeddings:
+        return []
+
+    best_per_photo: dict[uuid.UUID, dict[str, Any]] = {}
+
+    for s_idx, emb in enumerate(query_embeddings):
+        distance_expr = FaceDetection.embedding.cosine_distance(emb)
+        similarity_expr = (1.0 - distance_expr).label("similarity")
+
+        stmt = (
+            select(FaceDetection, Photo, similarity_expr)
+            .join(Photo, FaceDetection.photo_id == Photo.id)
+            .join(Album, Photo.album_id == Album.id)
+            .where(
+                Album.user_id == user_id,
+                (1.0 - distance_expr) >= min_similarity,
+            )
+            .order_by(distance_expr.asc())
+        )
+        if album_id is not None:
+            stmt = stmt.where(Album.id == album_id)
+
+        for face, photo, sim in db.execute(stmt).all():
+            sim_val = float(sim)
+            existing = best_per_photo.get(photo.id)
+            if existing is None or sim_val > existing["avg_similarity"]:
+                best_per_photo[photo.id] = {
+                    "photo_id": str(photo.id),
+                    "album_id": str(photo.album_id),
+                    "file_name": photo.file_name,
+                    "source_ref": photo.source_ref,
+                    "thumbnail_path": photo.thumbnail_path,
+                    "taken_at": photo.taken_at.isoformat() if photo.taken_at else None,
+                    "quality_score": photo.quality_score,
+                    "min_similarity": round(sim_val, 4),
+                    "avg_similarity": round(sim_val, 4),
+                    "matched_faces": [
+                        {
+                            "selfie_index": s_idx,
+                            "face_id": str(face.id),
+                            "similarity": round(sim_val, 4),
+                        }
+                    ],
+                }
+
+    results = list(best_per_photo.values())
+    results.sort(
+        key=lambda r: (r["avg_similarity"], r["quality_score"] or 0.0),
+        reverse=True,
+    )
+    return results[:limit]

@@ -1,6 +1,7 @@
 import tempfile
 import uuid
 from pathlib import Path
+from typing import Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 from pydantic import BaseModel, Field
@@ -17,6 +18,7 @@ from app.services.local_ingestion import get_current_user
 from app.services.search_service import (
     match_embedding_to_faces,
     match_selfies_cooccurrence,
+    match_selfies_same_person,
     search_photos_by_persons,
 )
 
@@ -97,11 +99,12 @@ async def search_by_selfies(
     files: list[UploadFile] = File(...),
     min_similarity: float = Query(default=settings.DEFAULT_SELFIE_SIMILARITY, ge=0.0, le=1.0),
     album_id: uuid.UUID | None = Query(default=None),
+    mode: Literal["same_person", "co_occurrence"] = Query(default="same_person"),
     limit: int = Query(default=100, ge=1, le=200),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> dict[str, object]:
-    """Match 1-5 reference selfies; when 2+ are provided, return only co-occurrence frames."""
+    """Match 1-5 reference selfies either as the same person (more angles) or co-occurrence."""
     if not (1 <= len(files) <= 5):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -131,18 +134,29 @@ async def search_by_selfies(
         primary_face = max(faces, key=lambda f: f.bbox_w * f.bbox_h)
         embeddings.append(primary_face.embedding)
 
-    results = match_selfies_cooccurrence(
-        db=db,
-        user_id=user.id,
-        query_embeddings=embeddings,
-        min_similarity=min_similarity,
-        album_id=album_id,
-        limit=limit,
-    )
+    effective_mode = "single" if len(embeddings) == 1 else mode
+    if effective_mode == "co_occurrence":
+        results = match_selfies_cooccurrence(
+            db=db,
+            user_id=user.id,
+            query_embeddings=embeddings,
+            min_similarity=min_similarity,
+            album_id=album_id,
+            limit=limit,
+        )
+    else:
+        results = match_selfies_same_person(
+            db=db,
+            user_id=user.id,
+            query_embeddings=embeddings,
+            min_similarity=min_similarity,
+            album_id=album_id,
+            limit=limit,
+        )
     return {
         "count": len(results),
         "selfie_count": len(embeddings),
-        "mode": "single" if len(embeddings) == 1 else "co_occurrence",
+        "mode": effective_mode,
         "results": results,
     }
 

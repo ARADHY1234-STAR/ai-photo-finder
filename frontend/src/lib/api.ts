@@ -285,10 +285,18 @@ export const api = {
     }>;
   },
 
-  searchSelfies: async (files: File[], minSimilarity = 0.4, albumId?: string) => {
+  searchSelfies: async (
+    files: File[],
+    minSimilarity = 0.4,
+    albumId?: string,
+    mode: "same_person" | "co_occurrence" = "same_person"
+  ) => {
     const formData = new FormData();
     files.forEach((f) => formData.append("files", f));
-    const params = new URLSearchParams({ min_similarity: String(minSimilarity) });
+    const params = new URLSearchParams({
+      min_similarity: String(minSimilarity),
+      mode,
+    });
     if (albumId) params.set("album_id", albumId);
     const res = await fetch(`${API_BASE}/search/selfies?${params.toString()}`, {
       method: "POST",
@@ -301,7 +309,7 @@ export const api = {
     return res.json() as Promise<{
       count: number;
       selfie_count: number;
-      mode: "single" | "co_occurrence";
+      mode: "single" | "same_person" | "co_occurrence";
       results: Array<{
         photo_id: string;
         album_id: string;

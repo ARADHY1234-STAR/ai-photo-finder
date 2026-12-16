@@ -111,6 +111,7 @@ export default function SelfieFinderPage() {
   const [scanSuccessMsg, setScanSuccessMsg] = useState<string | null>(null);
 
   const [selfies, setSelfies] = useState<SelfieItem[]>([]);
+  const [matchMode, setMatchMode] = useState<"same_person" | "co_occurrence">("same_person");
   const [minSimilarity, setMinSimilarity] = useState(0.35);
   const [fineTuneOpen, setFineTuneOpen] = useState(false);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
@@ -119,7 +120,7 @@ export default function SelfieFinderPage() {
   const [results, setResults] = useState<MatchedPhoto[]>([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [selectedPhotos, setSelectedPhotos] = useState<Set<string>>(new Set());
-  const [lastMode, setLastMode] = useState<"single" | "co_occurrence" | null>(null);
+  const [lastMode, setLastMode] = useState<"single" | "same_person" | "co_occurrence" | null>(null);
   const [sortMode, setSortMode] = useState<SortMode>("similarity");
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
@@ -465,7 +466,8 @@ export default function SelfieFinderPage() {
       const res = await api.searchSelfies(
         selfies.map((s) => s.file),
         minSimilarity,
-        selectedAlbumId || undefined
+        selectedAlbumId || undefined,
+        matchMode
       );
       setResults(res.results);
       setHasSearched(true);
@@ -1301,6 +1303,38 @@ export default function SelfieFinderPage() {
                       </div>
                     </div>
 
+                    {selfies.length > 1 && (
+                      <div className="rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-white/[0.03] p-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300 px-1">
+                          Multiple selfies mode:
+                        </span>
+                        <div className="inline-flex rounded-lg bg-zinc-200/80 dark:bg-zinc-900 p-0.5 border border-zinc-200 dark:border-white/10">
+                          <button
+                            type="button"
+                            onClick={() => setMatchMode("same_person")}
+                            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                              matchMode === "same_person"
+                                ? "bg-blue-600 text-white shadow-sm"
+                                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
+                            }`}
+                          >
+                            Same Person (More Angles)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setMatchMode("co_occurrence")}
+                            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                              matchMode === "co_occurrence"
+                                ? "bg-blue-600 text-white shadow-sm"
+                                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
+                            }`}
+                          >
+                            Group Photo (All Together)
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     <Button
                       variant="primary"
                       size="lg"
@@ -1313,7 +1347,9 @@ export default function SelfieFinderPage() {
                       {searching
                         ? "Scanning Faces..."
                         : selfies.length > 1
-                        ? `Find Photos With All ${selfies.length} People`
+                        ? matchMode === "same_person"
+                          ? `Find Photos of This Person (${selfies.length} angles)`
+                          : `Find Photos With All ${selfies.length} People`
                         : "Find Matching Photos"}
                     </Button>
                   </div>
