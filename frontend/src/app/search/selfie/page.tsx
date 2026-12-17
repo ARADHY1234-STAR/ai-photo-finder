@@ -1438,10 +1438,7 @@ export default function SelfieFinderPage() {
                         {/* Summary Header */}
                         <div className="flex flex-wrap items-center justify-between gap-3">
                           <div className="text-sm font-semibold tabular-nums">
-                            {results.length} photo{results.length === 1 ? "" : "s"} ·{" "}
-                            <span className="text-emerald-600 dark:text-emerald-400">
-                              {bestMatches.length} best match{bestMatches.length === 1 ? "" : "es"}
-                            </span>
+                            {results.length} Matched Photo{results.length === 1 ? "" : "s"}
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2">
@@ -1513,61 +1510,24 @@ export default function SelfieFinderPage() {
                           </div>
                         </div>
 
-                        {/* Best Matches Section */}
-                        {bestMatches.length > 0 && (
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-                                Best Matches ({bestMatches.length})
-                              </h3>
-                            </div>
-                            <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
-                              {bestMatches.map((photo) => (
-                                <PhotoTile
-                                  key={photo.photo_id}
-                                  id={photo.photo_id}
-                                  fileName={photo.file_name}
-                                  confidence={photo.min_similarity}
-                                  selected={selectedPhotos.has(photo.photo_id)}
-                                  onToggleSelect={togglePhoto}
-                                  onOpenLightbox={() =>
-                                    setLightboxIndex(
-                                      photoIndexById.get(photo.photo_id) ?? 0
-                                    )
-                                  }
-                                />
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Possible Matches Section */}
-                        {possibleMatches.length > 0 && (
-                          <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                              <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-                                Possible Matches ({possibleMatches.length})
-                              </h3>
-                            </div>
-                            <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
-                              {possibleMatches.map((photo) => (
-                                <PhotoTile
-                                  key={photo.photo_id}
-                                  id={photo.photo_id}
-                                  fileName={photo.file_name}
-                                  confidence={photo.min_similarity}
-                                  selected={selectedPhotos.has(photo.photo_id)}
-                                  onToggleSelect={togglePhoto}
-                                  onOpenLightbox={() =>
-                                    setLightboxIndex(
-                                      photoIndexById.get(photo.photo_id) ?? 0
-                                    )
-                                  }
-                                />
-                              ))}
-                            </div>
-                          </div>
-                        )}
+                        {/* Unified Matched Photos Grid */}
+                        <div className="grid gap-4 grid-cols-2 sm:grid-cols-3 md:grid-cols-4">
+                          {sortedResults.map((photo) => (
+                            <PhotoTile
+                              key={photo.photo_id}
+                              id={photo.photo_id}
+                              fileName={photo.file_name}
+                              confidence={photo.min_similarity}
+                              selected={selectedPhotos.has(photo.photo_id)}
+                              onToggleSelect={togglePhoto}
+                              onOpenLightbox={() =>
+                                setLightboxIndex(
+                                  photoIndexById.get(photo.photo_id) ?? 0
+                                )
+                              }
+                            />
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>
