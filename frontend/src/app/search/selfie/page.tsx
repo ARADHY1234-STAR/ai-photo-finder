@@ -1304,34 +1304,41 @@ export default function SelfieFinderPage() {
                     </div>
 
                     {selfies.length > 1 && (
-                      <div className="rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-white/[0.03] p-2.5 flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-zinc-600 dark:text-zinc-300 px-1">
-                          Multiple selfies mode:
-                        </span>
-                        <div className="inline-flex rounded-lg bg-zinc-200/80 dark:bg-zinc-900 p-0.5 border border-zinc-200 dark:border-white/10">
-                          <button
-                            type="button"
-                            onClick={() => setMatchMode("same_person")}
-                            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                              matchMode === "same_person"
-                                ? "bg-blue-600 text-white shadow-sm"
-                                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
-                            }`}
-                          >
-                            Same Person (More Angles)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setMatchMode("co_occurrence")}
-                            className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                              matchMode === "co_occurrence"
-                                ? "bg-blue-600 text-white shadow-sm"
-                                : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
-                            }`}
-                          >
-                            Group Photo (All Together)
-                          </button>
+                      <div className="rounded-xl border border-zinc-200 dark:border-white/10 bg-zinc-50/70 dark:bg-white/[0.03] p-3 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-200">
+                            Multiple selfies mode
+                          </span>
+                          <div className="inline-flex rounded-lg bg-zinc-200/80 dark:bg-zinc-900 p-0.5 border border-zinc-200 dark:border-white/10">
+                            <button
+                              type="button"
+                              onClick={() => setMatchMode("same_person")}
+                              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                                matchMode === "same_person"
+                                  ? "bg-blue-600 text-white shadow-sm"
+                                  : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
+                              }`}
+                            >
+                              Any Person / Angles (OR)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMatchMode("co_occurrence")}
+                              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                                matchMode === "co_occurrence"
+                                  ? "bg-blue-600 text-white shadow-sm"
+                                  : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
+                              }`}
+                            >
+                              All Together (AND)
+                            </button>
+                          </div>
                         </div>
+                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+                          {matchMode === "same_person"
+                            ? "Returns every photo where any of the uploaded faces appear (individual shots + group shots)."
+                            : "Returns only photos where all uploaded people appear together in the same frame."}
+                        </p>
                       </div>
                     )}
 
@@ -1348,8 +1355,8 @@ export default function SelfieFinderPage() {
                         ? "Scanning Faces..."
                         : selfies.length > 1
                         ? matchMode === "same_person"
-                          ? `Find Photos of This Person (${selfies.length} angles)`
-                          : `Find Photos With All ${selfies.length} People`
+                          ? `Find Photos With Any of ${selfies.length} Selfies`
+                          : `Find Photos With All ${selfies.length} People Together`
                         : "Find Matching Photos"}
                     </Button>
                   </div>
